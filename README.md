@@ -17,7 +17,6 @@ This project includes:
 ### 🔍 Find Donation Bins  
 - Interactive map (Leaflet.js)  
 - Bin filters (Men, Women, Kids, Mixed)  
-- Live bin status (Available / Nearly Full)  
 
 ### 📷 Scan QR Code  
 - Built-in camera QR scanner  
