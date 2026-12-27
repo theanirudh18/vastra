@@ -40,6 +40,25 @@ function safeGet(id) {
   return document.getElementById(id) || null;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getInitials(name) {
+  return String(name || "U")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(w => w[0].toUpperCase())
+    .slice(0, 2)
+    .join("");
+}
+
 async function apiFetch(endpoint, options = {}) {
   const token = localStorage.getItem("token");
 
@@ -56,9 +75,14 @@ async function apiFetch(endpoint, options = {}) {
       data = txt ? JSON.parse(txt) : {};
     } catch {}
 
-    if (!res.ok) throw new Error(data.error || "Request failed");
+    if (!res.ok) {
+      const err = new Error(data.error || "Request failed");
+      err.status = res.status;
+      throw err;
+    }
     return data;
   } catch (err) {
+    if (err.status) throw err;
     throw new Error(err.message || "Network error");
   }
 }
@@ -199,28 +223,30 @@ async function loadBins() {
       const card = document.createElement("div");
       card.className = "bin-card";
       card.innerHTML = `
-        <div class="title">${b.name}</div>
-        <div class="muted small">${b.address}</div>
-        <button class="btn small btn-primary" onclick="openBinDetails('${b.bin_code}')">View</button>
+        <div class="title">${escapeHtml(b.name)}</div>
+        <div class="muted small">${escapeHtml(b.address)}</div>
+        <button class="btn small btn-primary" type="button">View</button>
       `;
+      card.querySelector("button").onclick = () => openBinDetails(b.bin_code);
       list.appendChild(card);
 
       const marker = L.marker([b.latitude, b.longitude]).addTo(leafletMap);
-      marker.bindPopup(`${b.name}<br>${b.address}`);
+      marker.bindPopup(`${escapeHtml(b.name)}<br>${escapeHtml(b.address)}`);
       leafletMarkers.push(marker);
     });
 
     safeGet("bins-count").innerText = bins.length;
   } catch (err) {
-    list.innerHTML = `<div class="muted">Error: ${err.message}</div>`;
+    list.innerHTML = `<div class="muted">Error: ${escapeHtml(err.message)}</div>`;
   }
 }
 
 async function openBinDetails(binCode) {
   try {
     let bin;
-    try { bin = await apiFetch(`/bins/code/${binCode}`); }
-    catch { bin = await apiFetch(`/bins/${binCode}`); }
+    const encoded = encodeURIComponent(binCode);
+    try { bin = await apiFetch(`/bins/code/${encoded}`); }
+    catch { bin = await apiFetch(`/bins/${encoded}`); }
 
     safeGet("binActionModal")?.remove();
 
@@ -237,23 +263,21 @@ async function openBinDetails(binCode) {
         background:white; padding:25px; border-radius:18px; 
         width:340px; text-align:center;
       ">
-        <h3>${bin.name}</h3>
-        <p class="muted">${bin.address}</p>
+        <h3>${escapeHtml(bin.name)}</h3>
+        <p class="muted">${escapeHtml(bin.address)}</p>
 
         <!-- GET DIRECTIONS -->
-        <button class="btn btn-primary" style="width:100%; margin-top:15px;"
-          onclick="getBinDirections('${bin.latitude}', '${bin.longitude}')">
+        <button class="btn btn-primary" id="binDirectionsBtn" type="button" style="width:100%; margin-top:15px;">
           Get Directions
         </button>
 
         <!-- DONATE NOW -->
-        <button class="btn btn-outline" id="donateNowBtn" style="width:100%; margin-top:12px;">
+        <button class="btn btn-outline" id="donateNowBtn" type="button" style="width:100%; margin-top:12px;">
           Donate Now
         </button>
 
         <!-- CANCEL -->
-        <button class="btn btn-ghost" style="width:100%; margin-top:12px;"
-          onclick="closeBinActionModal()">
+        <button class="btn btn-ghost" id="binCancelBtn" type="button" style="width:100%; margin-top:12px;">
           Cancel
         </button>
       </div>
@@ -261,11 +285,12 @@ async function openBinDetails(binCode) {
 
     document.body.appendChild(modal);
 
-    // SAFELY attach event listener so JSON never breaks HTML
+    safeGet("binDirectionsBtn").onclick = () => getBinDirections(bin.latitude, bin.longitude);
     safeGet("donateNowBtn").onclick = () => {
       closeBinActionModal();
       openDonateModal(bin);
     };
+    safeGet("binCancelBtn").onclick = closeBinActionModal;
 
   } catch (err) {
     alert("Unable to load bin details.");
@@ -307,25 +332,27 @@ function openDonateModal(bin) {
 
   modal.innerHTML = `
     <div style="background:white;padding:20px;border-radius:14px;width:350px;">
-      <h3>${bin.name}</h3>
-      <p>${bin.address}</p>
+      <h3>${escapeHtml(bin.name)}</h3>
+      <p>${escapeHtml(bin.address)}</p>
 
      <div class="donate-field">
-  <label>Items</label>
-  <input id="don_items" type="number" value="1" min="1">
+  <label>Items (1–50)</label>
+  <input id="don_items" type="number" value="1" min="1" max="50" step="1">
 </div>
 
 <div class="donate-field" style="margin-top:14px;">
-  <label>Weight (kg)</label>
-  <input id="don_kg" type="number" value="1" min="0" step="0.01">
+  <label>Weight (kg, 0.1–25)</label>
+  <input id="don_kg" type="number" value="1" min="0.1" max="25" step="0.01">
 </div>
 
 
-      <button class="btn btn-primary" onclick="submitDonation('${bin.bin_code}')" style="width:100%">Submit</button>
-      <button class="btn btn-ghost" onclick="closeDonateModal()" style="width:100%;margin-top:8px;">Cancel</button>
+      <button class="btn btn-primary" id="submitDonationBtn" type="button" style="width:100%">Submit</button>
+      <button class="btn btn-ghost" id="cancelDonationBtn" type="button" style="width:100%;margin-top:8px;">Cancel</button>
     </div>
   `;
   document.body.appendChild(modal);
+  safeGet("submitDonationBtn").onclick = () => submitDonation(bin.bin_code);
+  safeGet("cancelDonationBtn").onclick = closeDonateModal;
 }
 
 function closeDonateModal() {
@@ -337,29 +364,46 @@ function closeDonateModal() {
 ============================== */
 
 async function submitDonation(binCode) {
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const token = localStorage.getItem("token");
+  if (!token) {
+    alert("Please sign in to log a donation.");
+    closeDonateModal();
+    navigateTo("login");
+    return;
+  }
 
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
   const items = Number(safeGet("don_items").value);
   const kg = Number(safeGet("don_kg").value);
 
   try {
+    // User ID is always derived from the JWT on the server.
     const res = await apiFetch("/scan", {
       method: "POST",
-      body: JSON.stringify({ binCode, items, kg, userId: user.id })
+      body: JSON.stringify({ binCode, items, kg })
     });
 
-    user.points += res.awardedPoints;
-    user.donations += items;
+    user.points = (Number(user.points) || 0) + res.awardedPoints;
+    user.donations = (Number(user.donations) || 0) + items;
     localStorage.setItem("user", JSON.stringify(user));
 
     closeDonateModal();
     loadProfileToUI();
     renderImpact();
     loadImpactLeaderboard();
-    showSimpleSuccess();
 
-
+    if (Array.isArray(res.newBadges) && res.newBadges.length > 0) {
+      const latest = res.newBadges[res.newBadges.length - 1];
+      showBadgePopup(latest.name, latest.icon);
+    } else {
+      showSimpleSuccess();
+    }
   } catch (err) {
+    if (err.status === 401) {
+      closeDonateModal();
+      signOut();
+      return;
+    }
     alert("Donation failed: " + err.message);
   }
 }
@@ -429,16 +473,21 @@ function showScanSuccessModal(binCode) {
   modal.innerHTML = `
     <div class="scan-modal-card">
       <h3>Scan Successful!</h3>
-      <p class="muted">Bin: <strong>${binCode}</strong></p>
+      <p class="muted">Bin: <strong>${escapeHtml(binCode)}</strong></p>
 
-      <button class="btn btn-primary" onclick="openBinDetails('${binCode}'); closeScanModal();">
+      <button class="btn btn-primary" id="proceedToDonateBtn" type="button">
         Proceed to Donate
       </button>
-      <button class="btn btn-ghost" onclick="closeScanModal()">Close</button>
+      <button class="btn btn-ghost" id="closeScanModalBtn" type="button">Close</button>
     </div>
   `;
 
   document.body.appendChild(modal);
+  safeGet("proceedToDonateBtn").onclick = () => {
+    closeScanModal();
+    openBinDetails(binCode);
+  };
+  safeGet("closeScanModalBtn").onclick = closeScanModal;
 }
 
 function closeScanModal() {
@@ -485,7 +534,7 @@ function renderDonationHistory(history) {
 
   // Add "All Months" option
   filterDropdown.innerHTML = `<option value="all">All Donations</option>` +
-    months.map(m => `<option value="${m}">${m}</option>`).join("");
+    months.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
 
   // Rendering function
   function render() {
@@ -526,8 +575,8 @@ function renderDonationHistory(history) {
         const div = document.createElement("div");
         div.className = "donation-item";
         div.innerHTML = `
-          <strong>${item.items} items — ${Number(item.weight_kg).toFixed(2)}kg</strong><br>
-          <span class="muted">${formatDonationDate(donationDate)}</span>
+          <strong>${escapeHtml(item.items)} items — ${Number(item.weight_kg).toFixed(2)}kg</strong><br>
+          <span class="muted">${escapeHtml(formatDonationDate(donationDate))}</span>
         `;
         container.appendChild(div);
       });
@@ -573,84 +622,53 @@ function formatDonationDate(dateStr) {
 
 
 async function loadProfileToUI() {
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
-  if (!user.id) return;
+  const token = localStorage.getItem("token");
+  if (!token) return;
 
   try {
-    const data = await apiFetch(`/user/${user.id}`);
+    const data = await apiFetch("/user/me");
 
     const profile = data.profile;
-    const history = data.history;
+    const history = data.history || [];
+    const badges = data.badges || [];
+
+    localStorage.setItem("user", JSON.stringify(profile));
+    updateAuthUI();
 
     safeGet("profileName").innerText = profile.name;
     safeGet("profileEmail").innerText = profile.email;
     safeGet("profilePoints").innerText = profile.points;
 
-    const totalKg = history.reduce((a, b) => a + Number(b.weight_kg || 0), 0);
-    const families = history.reduce((a, b) => a + Math.floor(b.items / 2), 0);
+    const totalKg = data.totalKg !== undefined
+      ? Number(data.totalKg)
+      : history.reduce((a, b) => a + Number(b.weight_kg || 0), 0);
+    const families = data.familiesHelped !== undefined
+      ? Number(data.familiesHelped)
+      : history.reduce((a, b) => a + Math.floor(b.items / 2), 0);
 
     safeGet("profileKg").innerText = totalKg.toFixed(2);
     safeGet("profileFam").innerText = families;
-
-    safeGet("profileAvatar").innerText =
-      profile.name.split(" ").map(w => w[0]?.toUpperCase()).join("");
+    safeGet("profileAvatar").innerText = getInitials(profile.name);
 
     renderDonationHistory(history);
-  // ----------------------
-// BADGE SYSTEM
-// ----------------------
-// ----------------------
-// BADGE SYSTEM (FINAL FIX)
-// ----------------------
-const badgeContainer = safeGet("profileBadges");
-badgeContainer.innerHTML = "";
 
-const kg = totalKg;
+    // Server-computed badges
+    const badgeContainer = safeGet("profileBadges");
+    badgeContainer.innerHTML = "";
 
-// BADGE DEFINITIONS WITH STABLE KEYS
-const ALL_BADGES = [
-  { key: "beginner",   name: "Beginner",    icon: "🟢", min: 1 },
-  { key: "helper",     name: "Helper",      icon: "🔵", min: 5 },
-  { key: "supporter",  name: "Supporter",   icon: "🟣", min: 10 },
-  { key: "hero",       name: "Hero",        icon: "🟡", min: 20 },
-  { key: "legend",     name: "Legend",      icon: "🔥", min: 50 },
-  { key: "super",      name: "Super Donor", icon: "👑", min: 100 }
-];
-
-// READ LAST UNLOCKED BADGE KEY
-let lastBadgeKey = localStorage.getItem("lastBadgeUnlockedKey") || "";
-
-// FIND THE HIGHEST BADGE UNLOCKED
-let highestKeyUnlocked = "";
-let newBadgeUnlocked = null;
-
-ALL_BADGES.forEach(b => {
-  const earned = kg >= b.min;
-
-  // Rendering UI
-  const div = document.createElement("div");
-  div.className = "badge-item " + (earned ? "unlocked" : "locked");
-  div.innerHTML = `<span>${earned ? b.icon : "🔒"}</span> ${b.name}`;
-  badgeContainer.appendChild(div);
-
-  // Detect newly unlocked badge
-  if (earned) {
-    highestKeyUnlocked = b.key;
-  }
-});
-
-// SHOW POPUP ONLY IF THE BADGE IS NEW
-if (highestKeyUnlocked && highestKeyUnlocked !== lastBadgeKey) {
-
-  const badge = ALL_BADGES.find(b => b.key === highestKeyUnlocked);
-
-  showBadgePopup(badge.name, badge.icon);
-
-  // Save KEY instead of name (stable)
-  localStorage.setItem("lastBadgeUnlockedKey", highestKeyUnlocked);
-}
-
+    badges.forEach(b => {
+      const earned = Boolean(b.earned);
+      const div = document.createElement("div");
+      div.className = "badge-item " + (earned ? "unlocked" : "locked");
+      div.title = `${b.description || ""} (${b.min_kg} kg)`;
+      div.innerHTML = `<span>${earned ? escapeHtml(b.icon) : "🔒"}</span> ${escapeHtml(b.name)}`;
+      badgeContainer.appendChild(div);
+    });
   } catch (err) {
+    if (err.status === 401) {
+      signOut();
+      return;
+    }
     console.error("Profile load failed:", err);
   }
 }
@@ -699,30 +717,34 @@ async function loadImpactLeaderboard() {
 
     // Top donor
     const top = leaders[0];
+    const topKg = Number(top.total_kg ?? 0);
     topBox.innerHTML = `
       <div class="top-donor-highlight">
-        <h3 style="margin:0">${top.name}</h3>
-        <div style="margin-top:6px"><strong>${top.total_kg ?? 0} kg donated</strong></div>
-        <div class="lb-progress"><div class="lb-progress-fill" style="width:${Math.min(top.total_kg ?? 0,100)}%"></div></div>
+        <h3 style="margin:0">${escapeHtml(top.name)}</h3>
+        <div style="margin-top:6px"><strong>${escapeHtml(topKg)} kg donated</strong></div>
+        <div class="lb-progress"><div class="lb-progress-fill" style="width:${Math.min(topKg,100)}%"></div></div>
       </div>
     `;
 
     // choose slice
     const display = leaderboardExpanded ? leaders : leaders.slice(0,5);
 
-    listBox.innerHTML = display.map((u, idx) => `
+    listBox.innerHTML = display.map((u, idx) => {
+      const userKg = Number(u.total_kg ?? 0);
+      return `
       <div class="leaderboard-item">
         <div style="display:flex;align-items:center;">
           <div class="rank-badge">${idx + 1}</div>
-          <div class="lb-avatar">${(u.name||"U").split(" ").map(x=>x[0]).join("").toUpperCase()}</div>
-          <div>${u.name}</div>
+          <div class="lb-avatar">${escapeHtml(getInitials(u.name))}</div>
+          <div>${escapeHtml(u.name)}</div>
         </div>
         <div style="text-align:right;min-width:120px;">
-          <div><strong>${u.total_kg ?? 0} kg</strong></div>
-          <div class="lb-progress" style="width:110px;"><div class="lb-progress-fill" style="width:${Math.min(u.total_kg ?? 0,100)}%"></div></div>
+          <div><strong>${escapeHtml(userKg)} kg</strong></div>
+          <div class="lb-progress" style="width:110px;"><div class="lb-progress-fill" style="width:${Math.min(userKg,100)}%"></div></div>
         </div>
       </div>
-    `).join("");
+    `;
+    }).join("");
 
     // toggle visibility
     if (toggleBtn) {
@@ -749,11 +771,10 @@ function init() {
     n.addEventListener("click", e => {
       e.preventDefault();
       navigateTo(n.dataset.nav);
+      safeGet("mainNav")?.classList.remove("open");
+      document.querySelector(".mobile-menu-toggle")?.classList.remove("active");
     })
   );
-
-  safeGet("loginPageForm")?.addEventListener("submit", handleLoginPage);
-  safeGet("signupPageForm")?.addEventListener("submit", handleSignupPage);
 
   updateAuthUI();
 
@@ -765,12 +786,40 @@ function init() {
 
 window.addEventListener("load", init);
 
+function toggleMobileMenu() {
+  safeGet("mainNav")?.classList.toggle("open");
+  document.querySelector(".mobile-menu-toggle")?.classList.toggle("active");
+}
+
+function simulateScanPrompt() {
+  const input = prompt("Enter a bin code to simulate a scan:", "BIN01");
+  if (!input || !input.trim()) return;
+  showScanSuccessModal(input.trim().toUpperCase());
+}
+
+function handleDonate(e) {
+  e.preventDefault();
+  alert("Pickup requests are not connected to the backend yet. Please select a donation bin on the map to log your donation.");
+  e.target.reset();
+  navigateTo("bins");
+}
+
+function handleContactForm(e) {
+  e.preventDefault();
+  alert("Thanks for reaching out! Contact submissions are demo-only for now — please email support@clothcycle.com.");
+  e.target.reset();
+}
+
 /* ==============================
    GLOBAL EXPORTS FOR HTML
 ============================== */
 
 window.startQRScanner = startQRScanner;
 window.stopQRScanner = stopQRScanner;
+window.simulateScanPrompt = simulateScanPrompt;
+window.toggleMobileMenu = toggleMobileMenu;
+window.handleDonate = handleDonate;
+window.handleContactForm = handleContactForm;
 window.openBinDetails = openBinDetails;
 window.submitDonation = submitDonation;
 window.signOut = signOut;
@@ -853,7 +902,7 @@ function showBadgePopup(badgeName, badgeIcon) {
 
   const div = document.createElement("div");
   div.id = "badgePopup";
-  div.innerHTML = `${badgeIcon} Badge Unlocked: <br> <strong>${badgeName}</strong>`;
+  div.innerHTML = `${escapeHtml(badgeIcon)} Badge Unlocked: <br> <strong>${escapeHtml(badgeName)}</strong>`;
 
   document.body.appendChild(div);
 

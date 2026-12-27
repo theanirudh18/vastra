@@ -1,59 +1,98 @@
 import express from "express";
 import { db } from "../config/db.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /*
-  GET /user/:id
-  Returns user profile, donation history, badges
+  GET /api/user/me
+  Returns authenticated user's profile, donation history, and all badges
 */
-router.get("/:id", async (req, res) => {
-  const userId = req.params.id;
+router.get("/me", requireAuth, async (req, res) => {
+  const userId = req.user.id;
 
   try {
-    // 1️⃣ Get profile
     const [users] = await db.query(
       "SELECT id, name, email, points, donations FROM users WHERE id = ?",
       [userId]
     );
 
-    if (users.length === 0)
+    if (users.length === 0) {
       return res.status(404).json({ error: "User not found" });
+    }
 
-    // 2️⃣ Get donation history
     const [history] = await db.query(
-      "SELECT * FROM donations WHERE user_id = ? ORDER BY created_at DESC",
+      "SELECT id, user_id, bin_id, items, weight_kg, points_earned, created_at FROM donations WHERE user_id = ? ORDER BY created_at DESC, id DESC",
       [userId]
     );
 
-    // 3️⃣ Get badges for the user
-    const [badges] = await db.query(`
-      SELECT b.id, b.name, b.description
-      FROM user_badges ub
-      JOIN badges b ON ub.badge_id = b.id
-      WHERE ub.user_id = ?
-    `, [userId]);
+    const totalKg = Number(
+      history.reduce((sum, row) => sum + Number(row.weight_kg || 0), 0).toFixed(2)
+    );
+    const familiesHelped = history.reduce(
+      (sum, row) => sum + Math.floor(Number(row.items || 0) / 2),
+      0
+    );
 
-    // 4️⃣ Return response
-    res.json({
+    const [badgeRows] = await db.query(
+      `SELECT
+         b.id,
+         b.badge_key,
+         b.name,
+         b.description,
+         b.icon,
+         b.min_kg,
+         ub.earned_at
+       FROM badges b
+       LEFT JOIN user_badges ub ON ub.badge_id = b.id AND ub.user_id = ?
+       ORDER BY b.min_kg ASC`,
+      [userId]
+    );
+
+    const badges = badgeRows.map((b) => ({
+      id: b.id,
+      key: b.badge_key,
+      name: b.name,
+      description: b.description,
+      icon: b.icon,
+      min_kg: Number(b.min_kg),
+      earned: b.earned_at !== null,
+      earned_at: b.earned_at,
+    }));
+
+    return res.json({
       success: true,
       profile: users[0],
+      totalKg,
+      familiesHelped,
       history,
-      badges
+      badges,
     });
-
   } catch (err) {
-    console.error("User error:", err);
-    res.status(500).json({ error: "Database error" });
+    console.error("User fetch error:", err);
+    return res.status(500).json({ error: "Database error" });
   }
 });
 
 /*
-  PUT /user/:id/update
+  PUT /api/user/me
+  Updates authenticated user's name and email
 */
-router.put("/:id/update", async (req, res) => {
-  const userId = req.params.id;
-  const { name, email } = req.body;
+router.put("/me", requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+
+  if (!name || !email) {
+    return res.status(400).json({ error: "Name and email are required" });
+  }
+  if (name.length > 100) {
+    return res.status(400).json({ error: "Name must be 100 characters or fewer" });
+  }
+  if (!EMAIL_RE.test(email) || email.length > 120) {
+    return res.status(400).json({ error: "Invalid email address" });
+  }
 
   try {
     await db.query(
@@ -61,11 +100,22 @@ router.put("/:id/update", async (req, res) => {
       [name, email, userId]
     );
 
-    res.json({ success: true, message: "User updated successfully" });
+    const [updated] = await db.query(
+      "SELECT id, name, email, points, donations FROM users WHERE id = ?",
+      [userId]
+    );
 
+    return res.json({
+      success: true,
+      message: "User updated successfully",
+      profile: updated[0],
+    });
   } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ error: "Email already registered" });
+    }
     console.error("Update user error:", err);
-    res.status(500).json({ error: "Database error" });
+    return res.status(500).json({ error: "Database error" });
   }
 });
 

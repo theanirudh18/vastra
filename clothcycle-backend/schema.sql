@@ -11,7 +11,7 @@ CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(120) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
     points INT DEFAULT 0,
     donations INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -40,10 +40,12 @@ CREATE TABLE donations (
     user_id INT NOT NULL,
     bin_id INT NOT NULL,
     items INT NOT NULL,
-    weight_kg DECIMAL(5,2),
+    weight_kg DECIMAL(5,2) NOT NULL,
     points_earned INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
+    INDEX idx_donations_user_bin_created (user_id, bin_id, created_at),
+    INDEX idx_donations_user_created (user_id, created_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (bin_id) REFERENCES bins(id) ON DELETE CASCADE
 );
@@ -54,13 +56,15 @@ CREATE TABLE donations (
 CREATE TABLE scans (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
-    bin_id INT NOT NULL,
+    bin_id INT NULL,
     qr_code VARCHAR(255),
     success BOOLEAN DEFAULT TRUE,
+    reason VARCHAR(100) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
+    INDEX idx_scans_user_bin_created (user_id, bin_id, created_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY (bin_id) REFERENCES bins(id) ON DELETE CASCADE
+    FOREIGN KEY (bin_id) REFERENCES bins(id) ON DELETE SET NULL
 );
 
 -- ============================
@@ -68,8 +72,11 @@ CREATE TABLE scans (
 -- ============================
 CREATE TABLE badges (
     id INT AUTO_INCREMENT PRIMARY KEY,
+    badge_key VARCHAR(50) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL UNIQUE,
-    description VARCHAR(255)
+    description VARCHAR(255),
+    icon VARCHAR(16) NOT NULL DEFAULT '',
+    min_kg DECIMAL(6,2) NOT NULL DEFAULT 0
 );
 
 -- ============================
@@ -81,21 +88,25 @@ CREATE TABLE user_badges (
     badge_id INT NOT NULL,
     earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
+    UNIQUE KEY uniq_user_badge (user_id, badge_id),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
 );
+
 INSERT INTO bins (bin_code, name, type, address, latitude, longitude, capacity)
 VALUES
 ('BIN01', 'AIT Campus', 'mixed', 'AGS Colony, Anand Nagar, Hebbal', 13.032639, 77.592472, 20),
 ('BIN02', 'Lakshmi Nivas', 'mixed', '4th Cross Road, CIL Layout', 13.037250, 77.599722, 20),
 ('BIN03', 'SSN Clermont', 'mixed', 'Outer Ring Rd, Opp. Nagawara', 13.041056, 77.609778, 20);
 
-
--- Insert default badges
-INSERT INTO badges (name, description) VALUES
-('First Donation', 'Awarded for completing the first donation'),
-('Eco Supporter', 'Earned after reaching 100 points'),
-('Dedicated Donor', 'Earned after 10 donor scans');
+-- Insert default weight-based badges
+INSERT INTO badges (badge_key, name, description, icon, min_kg) VALUES
+('beginner',  'Beginner',    'Donated at least 1 kg of clothes',   '🟢', 1.00),
+('helper',    'Helper',      'Donated at least 5 kg of clothes',   '🔵', 5.00),
+('supporter', 'Supporter',   'Donated at least 10 kg of clothes',  '🟣', 10.00),
+('hero',      'Hero',        'Donated at least 20 kg of clothes',  '🟡', 20.00),
+('legend',    'Legend',      'Donated at least 50 kg of clothes',  '🔥', 50.00),
+('super',     'Super Donor', 'Donated at least 100 kg of clothes', '👑', 100.00);
 
 -- ============================
 -- IMPACT TABLE

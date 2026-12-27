@@ -1,95 +1,282 @@
 import express from "express";
 import { db } from "../config/db.js";
+import { getScanLimits } from "../config/constants.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
 
-router.post("/", async (req, res) => {
+// Write blocked scan logs outside any rolled-back transaction so they persist.
+async function logScanAttempt({ userId, binId = null, qrCode = null, success, reason = null }) {
   try {
-    const { binCode, items, kg, userId } = req.body;
+    await db.query(
+      "INSERT INTO scans (user_id, bin_id, qr_code, success, reason) VALUES (?, ?, ?, ?, ?)",
+      [userId, binId, qrCode ? String(qrCode).slice(0, 255) : null, success ? 1 : 0, reason]
+    );
+  } catch (err) {
+    console.error("Failed to record scan log:", err);
+  }
+}
 
-    if (!binCode || !items || !kg || !userId) {
-      return res.status(400).json({ error: "Missing fields" });
+router.post("/", requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const rawBinCode = req.body?.binCode;
+  const binCode = typeof rawBinCode === "string" ? rawBinCode.trim() : "";
+
+  const limits = getScanLimits();
+
+  // 1. Validate binCode
+  if (!binCode || binCode.length > 50) {
+    await logScanAttempt({
+      userId,
+      binId: null,
+      qrCode: typeof rawBinCode === "string" ? rawBinCode : null,
+      success: false,
+      reason: "invalid_bin_code",
+    });
+    return res.status(400).json({ error: "Valid binCode is required" });
+  }
+
+  // 2. Find bin (so invalid-input logs can reference bin_id when valid)
+  let bin;
+  try {
+    const [binRows] = await db.query(
+      "SELECT id, bin_code, name FROM bins WHERE bin_code = ?",
+      [binCode]
+    );
+    if (!binRows.length) {
+      await logScanAttempt({
+        userId,
+        binId: null,
+        qrCode: binCode,
+        success: false,
+        reason: "invalid_bin",
+      });
+      return res.status(404).json({ error: "Invalid bin code" });
+    }
+    bin = binRows[0];
+  } catch (err) {
+    console.error("Bin lookup error:", err);
+    return res.status(500).json({ error: "Server error" });
+  }
+
+  // 3. Validate items & kg
+  const items = Number(req.body?.items);
+  const kg = Number(req.body?.kg);
+
+  if (
+    req.body?.items === undefined ||
+    req.body?.items === null ||
+    req.body?.items === "" ||
+    !Number.isInteger(items) ||
+    items < limits.minItems ||
+    items > limits.maxItems
+  ) {
+    await logScanAttempt({
+      userId,
+      binId: bin.id,
+      qrCode: binCode,
+      success: false,
+      reason: "invalid_items",
+    });
+    return res.status(400).json({
+      error: `items must be an integer between ${limits.minItems} and ${limits.maxItems}`,
+    });
+  }
+
+  const hasValidDecimals = Math.abs(Math.round(kg * 100) - kg * 100) < 1e-6;
+  if (
+    req.body?.kg === undefined ||
+    req.body?.kg === null ||
+    req.body?.kg === "" ||
+    !Number.isFinite(kg) ||
+    kg < limits.minKg ||
+    kg > limits.maxKg ||
+    !hasValidDecimals
+  ) {
+    await logScanAttempt({
+      userId,
+      binId: bin.id,
+      qrCode: binCode,
+      success: false,
+      reason: "invalid_weight",
+    });
+    return res.status(400).json({
+      error: `kg must be a number between ${limits.minKg} and ${limits.maxKg} (up to 2 decimal places)`,
+    });
+  }
+
+  const normalizedKg = Number(kg.toFixed(2));
+  const cooldownSeconds = Math.round(limits.cooldownMinutes * 60);
+
+  let conn;
+  let blockedLog = null;
+
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    // 4. Lock the user row FIRST so parallel requests serialize per user.
+    const [userRows] = await conn.query(
+      "SELECT id, points, donations FROM users WHERE id = ? FOR UPDATE",
+      [userId]
+    );
+    if (!userRows.length) {
+      await conn.rollback();
+      conn.release();
+      conn = null;
+      return res.status(404).json({ error: "User not found" });
     }
 
-    // 1️⃣ Find bin
-    const [binRows] = await db.query("SELECT * FROM bins WHERE bin_code = ?", [
-      binCode,
-    ]);
-    if (!binRows.length)
-      return res.status(404).json({ error: "Invalid bin code" });
+    // 5. Enforce per-(user, bin) cooldown
+    if (cooldownSeconds > 0) {
+      const [lastAtBin] = await conn.query(
+        `SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed_sec
+         FROM donations
+         WHERE user_id = ? AND bin_id = ?
+         ORDER BY created_at DESC, id DESC
+         LIMIT 1`,
+        [userId, bin.id]
+      );
 
-    const bin = binRows[0];
+      if (lastAtBin.length > 0 && lastAtBin[0].elapsed_sec < cooldownSeconds) {
+        const retryAfterSeconds = Math.max(1, cooldownSeconds - lastAtBin[0].elapsed_sec);
+        const retryMinutes = Math.ceil(retryAfterSeconds / 60);
+        blockedLog = { reason: "cooldown" };
 
-    // 2️⃣ Insert donation
-    const pointsEarned = items * 10;
+        await conn.rollback();
+        conn.release();
+        conn = null;
 
-    await db.query(
-      "INSERT INTO donations (user_id, bin_id, items, weight_kg, points_earned) VALUES (?,?,?,?,?)",
-      [userId, bin.id, items, kg, pointsEarned]
+        await logScanAttempt({
+          userId,
+          binId: bin.id,
+          qrCode: binCode,
+          success: false,
+          reason: blockedLog.reason,
+        });
+
+        res.set("Retry-After", String(retryAfterSeconds));
+        return res.status(429).json({
+          error: `Cooldown active for this bin. Please wait ${retryMinutes} minute(s) before scanning again.`,
+          reason: "cooldown",
+          retryAfterSeconds,
+        });
+      }
+    }
+
+    // 6. Enforce per-user daily donation limit across all bins
+    const [[dailyRow]] = await conn.query(
+      `SELECT COUNT(*) AS count_today
+       FROM donations
+       WHERE user_id = ? AND created_at >= CURDATE()`,
+      [userId]
     );
 
-    // 3️⃣ Update user's total points & donation count
-    await db.query(
+    if (Number(dailyRow.count_today) >= limits.dailyLimit) {
+      blockedLog = { reason: "daily_limit" };
+
+      await conn.rollback();
+      conn.release();
+      conn = null;
+
+      await logScanAttempt({
+        userId,
+        binId: bin.id,
+        qrCode: binCode,
+        success: false,
+        reason: blockedLog.reason,
+      });
+
+      return res.status(429).json({
+        error: `Daily limit reached (${limits.dailyLimit} donations per day across all bins).`,
+        reason: "daily_limit",
+      });
+    }
+
+    // 7. Insert donation
+    const pointsEarned = items * 10;
+    const familiesAdded = Math.floor(items / 2);
+    const co2Added = Number((normalizedKg * 20).toFixed(2));
+
+    await conn.query(
+      "INSERT INTO donations (user_id, bin_id, items, weight_kg, points_earned) VALUES (?, ?, ?, ?, ?)",
+      [userId, bin.id, items, normalizedKg, pointsEarned]
+    );
+
+    // 8. Update user's total points & donation item count
+    await conn.query(
       "UPDATE users SET points = points + ?, donations = donations + ? WHERE id = ?",
       [pointsEarned, items, userId]
     );
 
-    // 4️⃣ Update global impact
-    await db.query(
+    // 9. Update global impact
+    await conn.query(
       "UPDATE impact SET total_kg = total_kg + ?, families_helped = families_helped + ?, co2_saved_kg = co2_saved_kg + ? WHERE id = 1",
-      [kg, Math.floor(items / 2), kg * 20]
+      [normalizedKg, familiesAdded, co2Added]
     );
 
-    // 5️⃣ BADGE LOGIC (NEW)
-    const earnedBadges = [];
+    // 10. Compute total donated weight & award newly unlocked weight-based badges
+    const [[weightRow]] = await conn.query(
+      "SELECT COALESCE(SUM(weight_kg), 0) AS total_kg FROM donations WHERE user_id = ?",
+      [userId]
+    );
+    const totalKg = Number(weightRow.total_kg);
 
-    // Fetch updated user stats
-    const [[user]] = await db.query("SELECT points, donations FROM users WHERE id = ?", [userId]);
+    const [eligibleBadges] = await conn.query(
+      `SELECT b.id, b.badge_key, b.name, b.description, b.icon, b.min_kg
+       FROM badges b
+       LEFT JOIN user_badges ub ON ub.badge_id = b.id AND ub.user_id = ?
+       WHERE ub.id IS NULL AND ? >= b.min_kg
+       ORDER BY b.min_kg ASC`,
+      [userId, totalKg]
+    );
 
-    // Badge 1: First Donation
-    if (user.donations >= 1) {
-      await awardBadge(userId, 1, earnedBadges);      
+    const newBadges = [];
+    for (const badge of eligibleBadges) {
+      const [insertRes] = await conn.query(
+        "INSERT IGNORE INTO user_badges (user_id, badge_id) VALUES (?, ?)",
+        [userId, badge.id]
+      );
+      if (insertRes.affectedRows > 0) {
+        newBadges.push({
+          key: badge.badge_key,
+          name: badge.name,
+          description: badge.description,
+          icon: badge.icon,
+          min_kg: Number(badge.min_kg),
+        });
+      }
     }
 
-    // Badge 2: Eco Supporter — 100 points
-    if (user.points >= 100) {
-      await awardBadge(userId, 2, earnedBadges);
-    }
+    // 11. Log successful scan inside the transaction
+    await conn.query(
+      "INSERT INTO scans (user_id, bin_id, qr_code, success, reason) VALUES (?, ?, ?, 1, 'ok')",
+      [userId, bin.id, binCode]
+    );
 
-    // Badge 3: Dedicated Donor — 10 donations
-    if (user.donations >= 10) {
-      await awardBadge(userId, 3, earnedBadges);
-    }
+    await conn.commit();
 
-    res.json({
+    return res.json({
       success: true,
       awardedPoints: pointsEarned,
-      newBadges: earnedBadges
+      totalKg,
+      newBadges,
     });
-
   } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (rbErr) {
+        console.error("Rollback error:", rbErr);
+      }
+    }
     console.error("Scan error:", err);
-    res.status(500).json({ error: "Server error" });
+    return res.status(500).json({ error: "Server error" });
+  } finally {
+    if (conn) {
+      conn.release();
+    }
   }
 });
-
-// helper
-async function awardBadge(userId, badgeId, earnedList) {
-  const [exists] = await db.query(
-    "SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ?",
-    [userId, badgeId]
-  );
-
-  if (exists.length === 0) {
-    await db.query(
-      "INSERT INTO user_badges (user_id, badge_id) VALUES (?, ?)",
-      [userId, badgeId]
-    );
-
-    // fetch badge name
-    const [[badge]] = await db.query("SELECT name FROM badges WHERE id = ?", [badgeId]);
-    earnedList.push(badge.name);
-  }
-}
 
 export default router;

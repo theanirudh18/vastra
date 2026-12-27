@@ -5,7 +5,8 @@ const router = express.Router();
 
 /*
   MAIN LEADERBOARD:
-  Shows all users sorted by total donation weight (kg)
+  Shows all users sorted by total donation weight (kg).
+  Emails and password hashes are intentionally excluded.
 */
 router.get("/", async (req, res) => {
   try {

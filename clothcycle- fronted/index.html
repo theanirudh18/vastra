@@ -16,7 +16,6 @@
 
   <link rel="stylesheet" href="style.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
 
@@ -450,7 +449,6 @@
           <div class="card--panel">
             <h3>Community Leaderboard</h3>
            
-  <div id="topDonorDetails"></div>
 <div id="topDonorCard" class="top-donor-card" style="margin-bottom:18px">
   <div class="trophy-icon">🏆</div>
   <h2>Top Donor This Month</h2>
@@ -688,43 +686,6 @@
       <div class="muted">Designed: B-SIMPLE gradient · Prototype UI</div>
     </div>
   </footer>
-
-  <!-- AUTH MODAL -->
-  <div id="authModal" class="modal" style="display:none;">
-    <div class="modal-card">
-      <button class="modal-close" aria-label="Close" onclick="closeAuth()">✕</button>
-      <div class="auth-grid">
-        <div class="auth-left">
-          <h3>Join ClothCycle</h3>
-          <p class="muted">Create an account to track donations and earn eco-points.</p>
-        </div>
-
-        <div class="auth-right">
-          <form id="signupForm" onsubmit="handleSignup(event)">
-            <h4>Create account</h4>
-            <label>Name<input id="su_name" required></label>
-            <label>Email<input id="su_email" type="email" required></label>
-            <label>Password<input id="su_pass" type="password" required></label>
-            <div class="auth-actions">
-            <button type="submit" class="btn btn-primary">Create account</button>
- 
-              <button type="button" class="btn btn-ghost" onclick="showLogin()">Have an account? Login</button>
-            </div>
-          </form>
-
-          <form id="loginForm" style="display:none" onsubmit="handleLogin(event)">
-            <h4>Login</h4>
-            <label>Email<input id="li_email" type="email" required></label>
-            <label>Password<input id="li_pass" type="password" required></label>
-            <div class="auth-actions">
-              <button class="btn btn-primary">Login</button>
-              <button type="button" class="btn btn-ghost" onclick="showSignup()">Create account</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- CONFETTI -->
   <div id="confetti" class="confetti" aria-hidden="true"></div>
