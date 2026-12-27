@@ -2,8 +2,18 @@ import { Stack } from "expo-router";
 
 export default function AppLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
+    <Stack>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="bin/[binCode]"
+        options={{
+          title: "Bin Details",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTintColor: "#11221b",
+          headerTitleStyle: { fontWeight: "700" },
+          headerBackTitle: "Bins",
+        }}
+      />
     </Stack>
   );
 }

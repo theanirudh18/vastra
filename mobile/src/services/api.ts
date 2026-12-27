@@ -1,5 +1,13 @@
 import { getApiBaseUrl, REQUEST_TIMEOUT_MS } from "@/config/env";
+import {
+  authResponseSchema,
+  binSchema,
+  binsListSchema,
+  profileResponseSchema,
+} from "@/schemas/api";
 import type { AuthResponse, ProfileResponse } from "@/types/auth";
+import type { Bin } from "@/types/bin";
+import type { z } from "zod";
 
 export class ApiError extends Error {
   status: number | null;
@@ -7,7 +15,10 @@ export class ApiError extends Error {
 
   constructor(
     message: string,
-    { status = null, isUnreachable = false }: { status?: number | null; isUnreachable?: boolean } = {}
+    {
+      status = null,
+      isUnreachable = false,
+    }: { status?: number | null; isUnreachable?: boolean } = {}
   ) {
     super(message);
     this.name = "ApiError";
@@ -23,7 +34,11 @@ interface RequestOptions {
   timeoutMs?: number;
 }
 
-async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function apiRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: RequestOptions = {}
+): Promise<T> {
   let baseUrl: string;
   try {
     baseUrl = getApiBaseUrl();
@@ -69,27 +84,37 @@ async function apiRequest<T>(path: string, options: RequestOptions = {}): Promis
   }
 
   const text = await response.text();
-  let data: Record<string, unknown> = {};
+  let data: unknown = {};
   try {
-    data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    data = text ? JSON.parse(text) : {};
   } catch {
     data = {};
   }
 
   if (!response.ok) {
-    const serverMessage = typeof data.error === "string" ? data.error : null;
+    const serverMessage =
+      data && typeof data === "object" && "error" in data && typeof data.error === "string"
+        ? data.error
+        : null;
     if (response.status >= 500) {
-      throw new ApiError(
-        serverMessage ?? "Server error. Please try again shortly.",
-        { status: response.status, isUnreachable: true }
-      );
+      throw new ApiError(serverMessage ?? "Server error. Please try again shortly.", {
+        status: response.status,
+        isUnreachable: true,
+      });
     }
     throw new ApiError(serverMessage ?? `Request failed (${response.status}).`, {
       status: response.status,
     });
   }
 
-  return data as T;
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) {
+    throw new ApiError("Unexpected response from server. Please try again.", {
+      status: response.status,
+    });
+  }
+
+  return parsed.data;
 }
 
 export function registerRequest(payload: {
@@ -97,25 +122,31 @@ export function registerRequest(payload: {
   email: string;
   password: string;
 }): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/signup", {
+  return apiRequest("/auth/signup", authResponseSchema, {
     method: "POST",
     body: payload,
   });
 }
 
-export function loginRequest(payload: {
-  email: string;
-  password: string;
-}): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/login", {
+export function loginRequest(payload: { email: string; password: string }): Promise<AuthResponse> {
+  return apiRequest("/auth/login", authResponseSchema, {
     method: "POST",
     body: payload,
   });
 }
 
 export function fetchMeRequest(token: string): Promise<ProfileResponse> {
-  return apiRequest<ProfileResponse>("/user/me", {
+  return apiRequest("/user/me", profileResponseSchema, {
     method: "GET",
     token,
   });
+}
+
+export function fetchBinsRequest(): Promise<Bin[]> {
+  return apiRequest("/bins", binsListSchema, { method: "GET" });
+}
+
+export function fetchBinByCodeRequest(binCode: string): Promise<Bin> {
+  const encoded = encodeURIComponent(binCode);
+  return apiRequest(`/bins/code/${encoded}`, binSchema, { method: "GET" });
 }

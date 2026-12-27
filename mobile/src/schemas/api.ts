@@ -1,0 +1,83 @@
+import { z } from "zod";
+import type { Bin, BinType } from "@/types/bin";
+
+const numericValue = z.union([z.number(), z.string()]);
+
+function toFiniteNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+export const userSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  name: z.string(),
+  email: z.string(),
+  points: z.coerce.number().default(0),
+  donations: z.coerce.number().default(0),
+});
+
+export const authResponseSchema = z.object({
+  success: z.boolean(),
+  token: z.string().min(1),
+  user: userSchema,
+});
+
+export const badgeSchema = z.object({
+  id: z.coerce.number().int(),
+  key: z.string(),
+  name: z.string(),
+  description: z.string().default(""),
+  icon: z.string().default(""),
+  min_kg: z.coerce.number(),
+  earned: z.boolean(),
+  earned_at: z.string().nullable().default(null),
+});
+
+export const profileResponseSchema = z.object({
+  success: z.boolean(),
+  profile: userSchema,
+  totalKg: z.coerce.number().default(0),
+  familiesHelped: z.coerce.number().default(0),
+  history: z.array(z.unknown()).default([]),
+  badges: z.array(badgeSchema).default([]),
+});
+
+export const rawBinSchema = z.object({
+  id: numericValue,
+  bin_code: z.string().min(1),
+  name: z.string().min(1),
+  type: z.string().optional().default("mixed"),
+  address: z.string().nullable().optional().default(null),
+  latitude: numericValue.nullable().optional().default(null),
+  longitude: numericValue.nullable().optional().default(null),
+  capacity: numericValue.nullable().optional().default(0),
+  created_at: z.string().optional(),
+});
+
+const VALID_BIN_TYPES: readonly BinType[] = ["men", "women", "kids", "mixed"];
+
+export const binSchema: z.ZodType<Bin> = rawBinSchema.transform((raw): Bin => {
+  const type: BinType = VALID_BIN_TYPES.includes(raw.type as BinType)
+    ? (raw.type as BinType)
+    : "mixed";
+
+  const lat = toFiniteNumber(raw.latitude);
+  const lng = toFiniteNumber(raw.longitude);
+  const hasValidCoords =
+    lat !== null && lng !== null && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
+  return {
+    id: Number(raw.id),
+    bin_code: raw.bin_code,
+    name: raw.name,
+    type,
+    address: raw.address ? raw.address : "Address not listed",
+    latitude: hasValidCoords ? lat : null,
+    longitude: hasValidCoords ? lng : null,
+    capacity: toFiniteNumber(raw.capacity) ?? 0,
+    created_at: raw.created_at,
+  };
+});
+
+export const binsListSchema = z.array(binSchema);

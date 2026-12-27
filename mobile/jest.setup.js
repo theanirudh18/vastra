@@ -1,0 +1,1 @@
+process.env.EXPO_PUBLIC_API_BASE_URL = "http://192.168.1.3:5001/api";

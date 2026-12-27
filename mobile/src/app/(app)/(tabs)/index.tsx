@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -5,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 
 export default function HomeScreen() {
   const { user, totalKg, familiesHelped, logout } = useAuth();
+  const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -18,7 +20,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <View style={styles.card}>
         <Text style={styles.logo}>♻️</Text>
         <Text style={styles.title}>ClothCycle</Text>
@@ -40,9 +42,9 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <Text style={styles.note}>
-          Phase 1 shell — JWT stored securely in Android Keystore via expo-secure-store.
-        </Text>
+        <Pressable style={styles.primaryButton} onPress={() => router.push("/(app)/(tabs)/bins")}>
+          <Text style={styles.primaryButtonText}>Find Donation Bins</Text>
+        </Pressable>
 
         <Pressable
           style={[styles.logoutButton, loggingOut && styles.buttonDisabled]}
@@ -122,12 +124,18 @@ const styles = StyleSheet.create({
     color: "#556860",
     marginTop: 2,
   },
-  note: {
-    fontSize: 13,
-    color: "#6b7d75",
-    textAlign: "center",
-    marginBottom: 20,
-    lineHeight: 19,
+  primaryButton: {
+    width: "100%",
+    backgroundColor: "#1f9d73",
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  primaryButtonText: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "700",
   },
   logoutButton: {
     width: "100%",

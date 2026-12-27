@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { queryClient } from "@/lib/queryClient";
 import { ApiError, fetchMeRequest, loginRequest, registerRequest } from "@/services/api";
 import { clearToken, getToken, setToken } from "@/services/token";
 import type { User } from "@/types/auth";
@@ -26,9 +27,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [familiesHelped, setFamiliesHelped] = useState(0);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
 
-  const restoreSession = useCallback(async () => {
-    setStatus("loading");
-    setBootstrapError(null);
+  const performRestore = useCallback(async (showLoading: boolean) => {
+    if (showLoading) {
+      setStatus("loading");
+      setBootstrapError(null);
+    }
 
     let storedToken: string | null = null;
     try {
@@ -74,9 +77,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const restoreSession = useCallback(async () => {
+    await performRestore(true);
+  }, [performRestore]);
+
   useEffect(() => {
-    void restoreSession();
-  }, [restoreSession]);
+    void Promise.resolve().then(() => performRestore(false));
+  }, [performRestore]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await loginRequest({ email: email.trim(), password });
@@ -114,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await clearToken();
+    queryClient.clear();
     setUser(null);
     setTotalKg(0);
     setFamiliesHelped(0);
