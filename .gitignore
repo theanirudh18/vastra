@@ -1,0 +1,19 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# OS & editor files
+.DS_Store
+.vscode/
+
+# Database backups & local dumps
+backups/
+*.backup.sql
+*.dump.sql
+
+# Secret scanner cache
+.cache_ggshield
