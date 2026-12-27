@@ -1,0 +1,33 @@
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  points: number;
+  donations: number;
+}
+
+export interface AuthResponse {
+  success: boolean;
+  token: string;
+  user: User;
+}
+
+export interface Badge {
+  id: number;
+  key: string;
+  name: string;
+  description: string;
+  icon: string;
+  min_kg: number;
+  earned: boolean;
+  earned_at: string | null;
+}
+
+export interface ProfileResponse {
+  success: boolean;
+  profile: User;
+  totalKg: number;
+  familiesHelped: number;
+  history: unknown[];
+  badges: Badge[];
+}
