@@ -34,6 +34,7 @@ const ICONS = {
   wifiOff: { ios: "wifi.slash", android: "wifi_off", web: "wifi_off" },
   add: { ios: "plus.circle.fill", android: "add", web: "add" },
   edit: { ios: "pencil", android: "edit", web: "edit" },
+  share: { ios: "square.and.arrow.up", android: "share", web: "share" },
 } as const satisfies Record<string, IconSpec>;
 
 export type AppIconName = keyof typeof ICONS;

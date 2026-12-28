@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { ShareImpactModal } from "@/components/vastra/ShareImpactCard";
 import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
 import { StateCard } from "@/components/vastra/StateCard";
@@ -21,6 +22,7 @@ import {
   formatDonationTimestamp,
   getAvailableMonths,
 } from "@/utils/history";
+import { getFirstName } from "@/utils/shareImpact";
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -30,6 +32,7 @@ export default function ProfileScreen() {
   const [selectedMonth, setSelectedMonth] = useState("all");
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [shareModalVisible, setShareModalVisible] = useState(false);
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -187,6 +190,12 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.profileActions}>
+            <Button
+              label="Share My Impact"
+              icon="share"
+              variant="primary"
+              onPress={() => setShareModalVisible(true)}
+            />
             <Button
               label="Edit Profile"
               variant="outline"
@@ -392,6 +401,13 @@ export default function ProfileScreen() {
           onPress={() => void handleLogout()}
         />
       </ScrollView>
+
+      <ShareImpactModal
+        visible={shareModalVisible}
+        onClose={() => setShareModalVisible(false)}
+        firstName={getFirstName(profile?.name)}
+        totalKg={totalKg}
+      />
     </SafeAreaView>
   );
 }
