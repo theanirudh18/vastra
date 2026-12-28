@@ -4,7 +4,9 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -16,17 +18,23 @@ import {
 import MapView, { Callout, Marker, type Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/vastra/AppIcon";
+import { Button } from "@/components/vastra/Button";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useTheme } from "@/context/ThemeContext";
 import { fetchBinsRequest } from "@/services/api";
 import type { Bin, BinType } from "@/types/bin";
-import { distanceKm, formatDistance, type Coordinates } from "@/utils/geo";
+import {
+  countBinsByFilter,
+  getNearestMappableBin,
+  sortBinsByDistance,
+  type BinFilterOption,
+  type BinWithDistance,
+} from "@/utils/bins";
+import { buildGoogleMapsDirectionsUrl, formatDistance, type Coordinates } from "@/utils/geo";
 
-type FilterOption = "all" | BinType;
-
-const FILTERS: { key: FilterOption; label: string }[] = [
+const FILTERS: { key: BinFilterOption; label: string }[] = [
   { key: "all", label: "All" },
   { key: "men", label: "Men" },
   { key: "women", label: "Women" },
@@ -71,7 +79,7 @@ export default function BinsScreen() {
       : "Can't reach server. Check your Wi-Fi connection and try again."
     : null;
 
-  const [filter, setFilter] = useState<FilterOption>("all");
+  const [filter, setFilter] = useState<BinFilterOption>("all");
 
   const [userCoords, setUserCoords] = useState<Coordinates | null>(null);
   const [locating, setLocating] = useState(false);
@@ -81,10 +89,19 @@ export default function BinsScreen() {
     void refetch();
   }, [refetch]);
 
+  const filterCounts = useMemo(() => countBinsByFilter(bins), [bins]);
+
   const filteredBins = useMemo(() => {
     if (filter === "all") return bins;
     return bins.filter((b) => b.type === filter);
   }, [bins, filter]);
+
+  const sortedBins = useMemo(
+    () => sortBinsByDistance(filteredBins, userCoords),
+    [filteredBins, userCoords]
+  );
+
+  const nearestEntry = useMemo(() => getNearestMappableBin(sortedBins), [sortedBins]);
 
   const mappableBins = useMemo(
     () =>
@@ -173,29 +190,44 @@ export default function BinsScreen() {
     });
   }
 
-  function renderBinCard({ item }: { item: Bin }) {
-    const distance =
-      userCoords && item.latitude !== null && item.longitude !== null
-        ? formatDistance(
-            distanceKm(userCoords, { latitude: item.latitude, longitude: item.longitude })
-          )
-        : null;
+  async function handleDirections(latitude: number, longitude: number) {
+    const url = buildGoogleMapsDirectionsUrl(latitude, longitude);
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (!supported) {
+        Alert.alert("Unable to open maps", "No maps app or browser was found on this device.");
+        return;
+      }
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Unable to open maps", "Please try opening directions again.");
+    }
+  }
+
+  function renderBinCard({ item }: { item: BinWithDistance }) {
+    const { bin, distanceKm: dist } = item;
+    const distance = dist !== null ? formatDistance(dist) : null;
+    const isNearest = nearestEntry !== null && nearestEntry.bin.id === bin.id;
 
     return (
       <Pressable
-        style={({ pressed }) => [styles.binCard, pressed && styles.binCardPressed]}
-        onPress={() => openBinDetails(item.bin_code)}
+        style={({ pressed }) => [
+          styles.binCard,
+          isNearest && styles.binCardNearest,
+          pressed && styles.binCardPressed,
+        ]}
+        onPress={() => openBinDetails(bin.bin_code)}
       >
         <View style={styles.binCardTop}>
-          <Text style={styles.binName}>{item.name}</Text>
+          <Text style={styles.binName}>{bin.name}</Text>
           <View style={styles.typePill}>
-            <Text style={styles.typePillText}>{TYPE_LABELS[item.type]}</Text>
+            <Text style={styles.typePillText}>{TYPE_LABELS[bin.type]}</Text>
           </View>
         </View>
-        <Text style={styles.binAddress}>{item.address}</Text>
+        <Text style={styles.binAddress}>{bin.address}</Text>
         <View style={styles.binMetaRow}>
-          <Text style={styles.binMeta}>Code: {item.bin_code}</Text>
-          <Text style={styles.binMeta}>Capacity: {item.capacity}</Text>
+          <Text style={styles.binMeta}>Code: {bin.bin_code}</Text>
+          <Text style={styles.binMeta}>Capacity: {bin.capacity}</Text>
           {distance ? <Text style={styles.binDistance}>{distance}</Text> : null}
         </View>
       </Pressable>
@@ -304,7 +336,7 @@ export default function BinsScreen() {
                 onPress={() => setFilter(opt.key)}
               >
                 <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                  {opt.label}
+                  {opt.label} ({filterCounts[opt.key]})
                 </Text>
               </Pressable>
             );
@@ -313,8 +345,8 @@ export default function BinsScreen() {
       </View>
 
       <FlatList
-        data={filteredBins}
-        keyExtractor={(item) => String(item.id)}
+        data={sortedBins}
+        keyExtractor={(item) => String(item.bin.id)}
         renderItem={renderBinCard}
         contentContainerStyle={styles.listContent}
         refreshControl={
@@ -326,9 +358,72 @@ export default function BinsScreen() {
           />
         }
         ListHeaderComponent={
-          <Text style={styles.countText}>
-            {filteredBins.length} {filteredBins.length === 1 ? "bin" : "bins"} shown
-          </Text>
+          <View style={styles.listHeader}>
+            {nearestEntry ? (
+              <View style={styles.nearestCard}>
+                <View style={styles.nearestTopRow}>
+                  <View style={styles.nearestBadge}>
+                    <AppIcon name="myLocation" size={12} color={colors.onAccent} />
+                    <Text style={styles.nearestBadgeText}>NEAREST BIN</Text>
+                  </View>
+                  <Text style={styles.nearestDistance}>
+                    {formatDistance(nearestEntry.distanceKm)}
+                  </Text>
+                </View>
+
+                <Text style={styles.nearestTitle}>{nearestEntry.bin.name}</Text>
+                <Text style={styles.nearestAddress} numberOfLines={2}>
+                  {nearestEntry.bin.address}
+                </Text>
+
+                <View style={styles.nearestActions}>
+                  <Button
+                    label="Directions"
+                    icon="directions"
+                    variant="primary"
+                    onPress={() =>
+                      void handleDirections(nearestEntry.bin.latitude, nearestEntry.bin.longitude)
+                    }
+                    style={styles.nearestBtn}
+                  />
+                  <Button
+                    label="Details"
+                    variant="outline"
+                    onPress={() => openBinDetails(nearestEntry.bin.bin_code)}
+                    style={styles.nearestBtn}
+                  />
+                </View>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Use my location to find the nearest bin"
+                disabled={locating}
+                onPress={() => void handleMyLocation()}
+                style={({ pressed }) => [styles.findNearestCard, pressed && styles.binCardPressed]}
+              >
+                <View style={styles.findNearestIcon}>
+                  <AppIcon name="myLocation" size={18} color={colors.primaryText} />
+                </View>
+                <View style={styles.findNearestCopy}>
+                  <Text style={styles.findNearestTitle}>Find nearest bin</Text>
+                  <Text style={styles.findNearestSubtitle}>
+                    Tap to sort bins by distance and get quick directions
+                  </Text>
+                </View>
+                {locating ? (
+                  <ActivityIndicator size="small" color={colors.primaryText} />
+                ) : (
+                  <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+                )}
+              </Pressable>
+            )}
+
+            <Text style={styles.countText}>
+              {sortedBins.length} {sortedBins.length === 1 ? "bin" : "bins"} shown
+              {userCoords ? " · sorted by nearest" : ""}
+            </Text>
+          </View>
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
@@ -496,11 +591,100 @@ function createStyles(colors: ThemeColors) {
       padding: 14,
       paddingBottom: 24,
     },
+    listHeader: {
+      gap: 10,
+      marginBottom: 8,
+    },
+    nearestCard: {
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.lg,
+      borderWidth: 1.5,
+      borderColor: colors.primarySoftBorder,
+      padding: 14,
+      gap: 6,
+    },
+    nearestTopRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+    },
+    nearestBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: colors.accent,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: radius.pill,
+    },
+    nearestBadgeText: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: colors.onAccent,
+      letterSpacing: 0.4,
+    },
+    nearestDistance: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.primaryText,
+    },
+    nearestTitle: {
+      fontSize: 17,
+      fontWeight: "800",
+      color: colors.text,
+      marginTop: 2,
+    },
+    nearestAddress: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 18,
+    },
+    nearestActions: {
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 6,
+    },
+    nearestBtn: {
+      flex: 1,
+      minHeight: 42,
+      paddingVertical: 10,
+    },
+    findNearestCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 12,
+    },
+    findNearestIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    findNearestCopy: {
+      flex: 1,
+    },
+    findNearestTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    findNearestSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
     countText: {
       fontSize: 12,
       fontWeight: "600",
       color: colors.textSecondary,
-      marginBottom: 8,
     },
     binCard: {
       backgroundColor: colors.surface,
@@ -509,6 +693,9 @@ function createStyles(colors: ThemeColors) {
       marginBottom: 10,
       borderWidth: 1,
       borderColor: colors.border,
+    },
+    binCardNearest: {
+      borderColor: colors.accentBorder,
     },
     binCardPressed: {
       opacity: 0.85,
