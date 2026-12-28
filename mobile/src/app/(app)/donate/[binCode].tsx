@@ -12,11 +12,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { DonationCelebration } from "@/components/vastra/DonationCelebration";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
-import { StatCard } from "@/components/vastra/StatCard";
 import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
@@ -149,39 +148,13 @@ export default function DonateScreen() {
   if (result) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.centeredCard}>
-          <View style={styles.successIconWrap}>
-            <AppIcon name="checkCircle" size={44} color={colors.primary} />
-          </View>
-          <Text style={styles.titleCenter}>Donation recorded!</Text>
-          <Text style={styles.subtitleCenter}>
-            Thank you for donating at {bin.name} ({bin.bin_code}).
-          </Text>
-
-          <View style={styles.statsRow}>
-            <StatCard value={`+${result.awardedPoints}`} label="Points earned" accent />
-            <StatCard value={Number(result.totalKg).toFixed(2)} label="Total kg" />
-          </View>
-
-          {result.newBadges.length > 0 ? (
-            <View style={styles.badgesBox}>
-              <Text style={styles.badgesTitle}>New badge(s) unlocked!</Text>
-              {result.newBadges.map((badge) => (
-                <View key={badge.key} style={styles.badgeRow}>
-                  <AppIcon name={getBadgeIconName(badge.key)} size={16} color={colors.accentText} />
-                  <Text style={styles.badgeItem}>
-                    {badge.name} ({badge.min_kg} kg)
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          <Button label="Back to Home" size="lg" onPress={() => router.replace("/(app)/(tabs)")} />
-          <Pressable style={styles.secondaryLink} onPress={() => router.back()}>
-            <Text style={styles.secondaryLinkText}>Scan Another Bin</Text>
-          </Pressable>
-        </Card>
+        <DonationCelebration
+          binName={bin.name}
+          binCode={bin.bin_code}
+          result={result}
+          onGoHome={() => router.replace("/(app)/(tabs)")}
+          onScanAnother={() => router.back()}
+        />
       </SafeAreaView>
     );
   }
@@ -262,15 +235,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     padding: 20,
   },
-  centeredCard: {
-    width: "100%",
-    maxWidth: 400,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: colors.textSecondary,
-  },
   codeBadge: {
     alignSelf: "flex-start",
     backgroundColor: colors.primarySoft,
@@ -287,32 +251,12 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.text,
   },
-  titleCenter: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colors.text,
-    textAlign: "center",
-  },
   address: {
     fontSize: 14,
     color: colors.textSecondary,
     marginTop: 4,
     marginBottom: 18,
     lineHeight: 20,
-  },
-  subtitleCenter: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: 6,
-    marginBottom: 18,
-    lineHeight: 20,
-  },
-  errorTitle: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: colors.text,
-    textAlign: "center",
   },
   errorBox: {
     backgroundColor: colors.dangerSoft,
@@ -356,39 +300,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 14,
     fontWeight: "600",
-  },
-  successIconWrap: {
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 4,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 16,
-  },
-  badgesBox: {
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1,
-    borderColor: "#FCD34D",
-    borderRadius: radius.md,
-    padding: 12,
-    marginBottom: 16,
-  },
-  badgesTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.accentText,
-    marginBottom: 6,
-  },
-  badgeItem: {
-    fontSize: 14,
-    color: colors.text,
-    marginTop: 2,
   },
 });
