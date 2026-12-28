@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { NotificationBellButton } from "@/components/vastra/NotificationBellButton";
 import { VastraTabBar } from "@/components/vastra/VastraTabBar";
 import { colors } from "@/constants/vastraTheme";
 
@@ -15,6 +16,7 @@ export default function AppTabsLayout() {
         headerTintColor: colors.white,
         headerTitleStyle: { fontWeight: "800", fontSize: 19, color: colors.white },
         headerShadowVisible: true,
+        headerRight: () => <NotificationBellButton />,
       }}
     >
       <Tabs.Screen

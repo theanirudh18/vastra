@@ -62,6 +62,13 @@ export default function AppLayout() {
           title: "Clothing Guide",
         }}
       />
+      <Stack.Screen
+        name="notifications"
+        options={{
+          ...headerOptions,
+          title: "Notifications",
+        }}
+      />
     </Stack>
   );
 }
