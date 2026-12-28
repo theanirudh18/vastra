@@ -4,13 +4,15 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors, radius } from "@/constants/vastraTheme";
 import { fetchBinByCodeRequest } from "@/services/api";
 import type { BinType } from "@/types/bin";
 import { buildGoogleMapsDirectionsUrl, distanceKm, formatDistance } from "@/utils/geo";
@@ -75,7 +77,7 @@ export default function BinDetailsScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Loading bin details...</Text>
       </SafeAreaView>
     );
@@ -84,13 +86,11 @@ export default function BinDetailsScreen() {
   if (error || !bin) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.card}>
+        <Card style={styles.errorCard}>
           <Text style={styles.errorTitle}>Couldn&apos;t load bin</Text>
           <Text style={styles.errorMessage}>{error ?? "Bin not found."}</Text>
-          <Pressable style={styles.primaryButton} onPress={() => void loadBin()}>
-            <Text style={styles.primaryButtonText}>Retry</Text>
-          </Pressable>
-        </View>
+          <Button label="Retry" onPress={loadBin} />
+        </Card>
       </SafeAreaView>
     );
   }
@@ -115,7 +115,7 @@ export default function BinDetailsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.card}>
+        <Card>
           <Text style={styles.codeBadge}>{bin.bin_code}</Text>
           <Text style={styles.title}>{bin.name}</Text>
           <Text style={styles.address}>{bin.address}</Text>
@@ -143,14 +143,14 @@ export default function BinDetailsScreen() {
             </Text>
           </View>
 
-          <Pressable
-            style={[styles.primaryButton, !hasCoords && styles.buttonDisabled]}
+          <Button
+            label="Get Directions"
+            size="lg"
             disabled={!hasCoords}
             onPress={() => void handleGetDirections()}
-          >
-            <Text style={styles.primaryButtonText}>Get Directions</Text>
-          </Pressable>
-        </View>
+            style={styles.directionsButton}
+          />
+        </Card>
       </ScrollView>
     </SafeAreaView>
   );
@@ -159,7 +159,7 @@ export default function BinDetailsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 16,
@@ -168,53 +168,51 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 24,
   },
   loadingText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
-  card: {
+  errorCard: {
     width: "100%",
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: "#dceae4",
+    maxWidth: 380,
+    alignItems: "center",
+    gap: 10,
   },
   codeBadge: {
     alignSelf: "flex-start",
-    backgroundColor: "#e6f5ee",
-    color: "#187a59",
+    backgroundColor: colors.primarySoft,
+    color: colors.primary,
     fontSize: 12,
     fontWeight: "700",
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: radius.pill,
     marginBottom: 10,
   },
   title: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   address: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 6,
     lineHeight: 20,
   },
   distance: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#1f9d73",
+    color: colors.primary,
     marginTop: 8,
   },
   divider: {
     height: 1,
-    backgroundColor: "#e3efe9",
+    backgroundColor: colors.border,
     marginVertical: 18,
   },
   infoRow: {
@@ -226,41 +224,29 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
   },
   infoValue: {
     flex: 1,
     textAlign: "right",
     fontSize: 14,
     fontWeight: "600",
-    color: "#11221b",
+    color: colors.text,
   },
-  primaryButton: {
-    marginTop: 16,
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  buttonDisabled: {
-    opacity: 0.5,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
+  directionsButton: {
+    marginTop: 14,
   },
   errorTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     textAlign: "center",
-    marginBottom: 8,
   },
   errorMessage: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
+    marginBottom: 8,
   },
 });

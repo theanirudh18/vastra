@@ -1,4 +1,4 @@
-/* ClothCycle — Final Stable JS */
+/* Vastra — Final Stable JS */
 /* ==============================
      LOGIN / SIGNUP TAB SWITCH
 ============================== */
@@ -906,7 +906,7 @@ async function handleDonate(e) {
 
 function handleContactForm(e) {
   e.preventDefault();
-  alert("Thanks for reaching out! Contact submissions are demo-only for now — please email support@clothcycle.com.");
+  alert("Thanks for reaching out! Contact submissions are demo-only for now.");
   e.target.reset();
 }
 

@@ -1,6 +1,6 @@
-# ♻️ ClothCycle — Community Clothing Donation & Recycling Platform  
+# ♻️ Vastra — Community Clothing Donation & Recycling Platform  
 
-ClothCycle is a smart, user-friendly web application that makes clothing donation **verifiable, rewarding, and transparent**.  
+Vastra is a smart, user-friendly web and mobile application that makes clothing donation **verifiable, rewarding, and transparent**.  
 Users can locate donation bins, scan QR codes, track their impact, earn badges, and monitor their donation history.
 
 This project includes:

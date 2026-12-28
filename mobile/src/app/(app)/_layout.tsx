@@ -1,4 +1,12 @@
 import { Stack } from "expo-router";
+import { colors } from "@/constants/vastraTheme";
+
+const headerOptions = {
+  headerStyle: { backgroundColor: colors.surface },
+  headerTintColor: colors.primary,
+  headerTitleStyle: { fontWeight: "700" as const, color: colors.text },
+  headerShadowVisible: false,
+};
 
 export default function AppLayout() {
   return (
@@ -7,49 +15,39 @@ export default function AppLayout() {
       <Stack.Screen
         name="bin/[binCode]"
         options={{
+          ...headerOptions,
           title: "Bin Details",
-          headerStyle: { backgroundColor: "#ffffff" },
-          headerTintColor: "#11221b",
-          headerTitleStyle: { fontWeight: "700" },
           headerBackTitle: "Bins",
         }}
       />
       <Stack.Screen
         name="donate/[binCode]"
         options={{
+          ...headerOptions,
           title: "Log Donation",
-          headerStyle: { backgroundColor: "#ffffff" },
-          headerTintColor: "#11221b",
-          headerTitleStyle: { fontWeight: "700" },
           headerBackTitle: "Scan",
         }}
       />
       <Stack.Screen
         name="edit-profile"
         options={{
+          ...headerOptions,
           title: "Edit Profile",
-          headerStyle: { backgroundColor: "#ffffff" },
-          headerTintColor: "#11221b",
-          headerTitleStyle: { fontWeight: "700" },
           headerBackTitle: "Profile",
         }}
       />
       <Stack.Screen
         name="pickups/index"
         options={{
+          ...headerOptions,
           title: "Pickup Requests",
-          headerStyle: { backgroundColor: "#ffffff" },
-          headerTintColor: "#11221b",
-          headerTitleStyle: { fontWeight: "700" },
         }}
       />
       <Stack.Screen
         name="pickups/new"
         options={{
+          ...headerOptions,
           title: "Request Pickup",
-          headerStyle: { backgroundColor: "#ffffff" },
-          headerTintColor: "#11221b",
-          headerTitleStyle: { fontWeight: "700" },
           headerBackTitle: "Pickups",
         }}
       />

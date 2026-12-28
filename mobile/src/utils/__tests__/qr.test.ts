@@ -30,7 +30,7 @@ describe("parseBinQrPayload", () => {
       const result = parseBinQrPayload(raw);
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error).toContain("ClothCycle bin QR code");
+        expect(result.error).toContain("Vastra bin QR code");
       }
     }
   });

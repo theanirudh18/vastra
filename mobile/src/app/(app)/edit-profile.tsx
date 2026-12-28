@@ -2,7 +2,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +12,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
 import { ApiError, updateProfileRequest } from "@/services/api";
@@ -83,7 +85,7 @@ export default function EditProfileScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.title}>Update your details</Text>
             <Text style={styles.subtitle}>Changes appear on your profile and leaderboard.</Text>
 
@@ -99,7 +101,7 @@ export default function EditProfileScreen() {
               value={name}
               onChangeText={setName}
               placeholder="Your name"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               autoComplete="name"
               editable={!mutation.isPending}
             />
@@ -110,24 +112,20 @@ export default function EditProfileScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
               editable={!mutation.isPending}
             />
 
-            <Pressable
-              style={[styles.primaryButton, mutation.isPending && styles.buttonDisabled]}
-              disabled={mutation.isPending}
+            <Button
+              label="Save Changes"
+              size="lg"
+              loading={mutation.isPending}
               onPress={handleSave}
-            >
-              {mutation.isPending ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.primaryButtonText}>Save Changes</Text>
-              )}
-            </Pressable>
+              style={styles.saveButton}
+            />
 
             <Pressable
               style={styles.cancelButton}
@@ -136,7 +134,7 @@ export default function EditProfileScreen() {
             >
               <Text style={styles.cancelButtonText}>Cancel</Text>
             </Pressable>
-          </View>
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -146,7 +144,7 @@ export default function EditProfileScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -154,70 +152,49 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
   },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: "#dceae4",
-  },
   title: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   subtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
     marginBottom: 18,
   },
   errorBox: {
-    backgroundColor: "#fdecec",
-    borderRadius: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.sm,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
   },
   errorText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 14,
     lineHeight: 20,
   },
   label: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1e332b",
+    color: colors.text,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#cde0d8",
-    borderRadius: 12,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: "#11221b",
-    backgroundColor: "#fbfefd",
+    color: colors.text,
+    backgroundColor: colors.background,
     marginBottom: 14,
   },
-  primaryButton: {
+  saveButton: {
     marginTop: 6,
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
   },
   cancelButton: {
     marginTop: 12,
@@ -225,7 +202,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   cancelButtonText: {
-    color: "#4a5d55",
+    color: colors.textSecondary,
     fontSize: 14,
     fontWeight: "600",
   },

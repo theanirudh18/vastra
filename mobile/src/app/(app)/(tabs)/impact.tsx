@@ -10,6 +10,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { StatCard } from "@/components/vastra/StatCard";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { fetchImpactRequest, fetchLeaderboardRequest } from "@/services/api";
 import { getInitials } from "@/utils/badges";
@@ -43,7 +47,7 @@ export default function ImpactScreen() {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.mutedText}>Loading impact & leaderboard...</Text>
       </SafeAreaView>
     );
@@ -57,13 +61,11 @@ export default function ImpactScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.errorCard}>
+        <Card style={styles.errorCard}>
           <Text style={styles.errorTitle}>Couldn&apos;t load impact</Text>
           <Text style={styles.errorMessage}>{message}</Text>
-          <Pressable style={styles.retryButton} onPress={handleRefresh}>
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </Pressable>
-        </View>
+          <Button label="Retry" onPress={handleRefresh} />
+        </Card>
       </SafeAreaView>
     );
   }
@@ -83,8 +85,8 @@ export default function ImpactScreen() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor="#1f9d73"
-            colors={["#1f9d73"]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -99,34 +101,29 @@ export default function ImpactScreen() {
           </View>
         ) : null}
 
-        <View style={styles.card}>
+        <Card>
           <Text style={styles.sectionTitle}>Global Impact</Text>
           <Text style={styles.sectionSubtitle}>
-            Combined community contributions across all ClothCycle bins
+            Combined community contributions across all Vastra bins
           </Text>
 
           <View style={styles.statsGrid}>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{Number(impact?.kg ?? 0).toFixed(1)}</Text>
-              <Text style={styles.statLabel}>kg recycled</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{impact?.families ?? 0}</Text>
-              <Text style={styles.statLabel}>Families helped (est.)</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{Number(impact?.co2 ?? 0).toFixed(0)}</Text>
-              <Text style={styles.statLabel}>CO₂ saved (estimated kg)</Text>
-            </View>
+            <StatCard value={Number(impact?.kg ?? 0).toFixed(1)} label="kg recycled" />
+            <StatCard value={String(impact?.families ?? 0)} label="Families helped (est.)" />
+            <StatCard
+              value={Number(impact?.co2 ?? 0).toFixed(0)}
+              label="CO₂ saved (estimated kg)"
+              accent
+            />
           </View>
 
           <Text style={styles.footnote}>
             CO₂ saved is estimated at 20 kg per kg of clothing recycled; families helped is
             estimated at floor(items ÷ 2) per donation.
           </Text>
-        </View>
+        </Card>
 
-        <View style={styles.card}>
+        <Card>
           <Text style={styles.sectionTitle}>Community Leaderboard</Text>
           <Text style={styles.sectionSubtitle}>Ranked by total verified weight donated</Text>
 
@@ -164,7 +161,9 @@ export default function ImpactScreen() {
                       <Text style={[styles.rankText, isMe && styles.rankTextMe]}>{idx + 1}</Text>
                     </View>
                     <View style={[styles.avatar, isMe && styles.avatarMe]}>
-                      <Text style={styles.avatarText}>{getInitials(entry.name)}</Text>
+                      <Text style={[styles.avatarText, isMe && styles.avatarTextMe]}>
+                        {getInitials(entry.name)}
+                      </Text>
                     </View>
                     <View style={styles.leaderInfo}>
                       <View style={styles.nameRow}>
@@ -178,7 +177,13 @@ export default function ImpactScreen() {
                         ) : null}
                       </View>
                       <View style={styles.progressTrack}>
-                        <View style={[styles.progressFill, { width: `${widthPercent}%` }]} />
+                        <View
+                          style={[
+                            styles.progressFill,
+                            isMe && styles.progressFillMe,
+                            { width: `${widthPercent}%` },
+                          ]}
+                        />
                       </View>
                     </View>
                     <Text style={[styles.leaderKg, isMe && styles.leaderKgMe]}>
@@ -189,13 +194,16 @@ export default function ImpactScreen() {
               })}
 
               {hasMoreLeaders ? (
-                <Pressable style={styles.toggleButton} onPress={() => setExpanded((prev) => !prev)}>
-                  <Text style={styles.toggleButtonText}>{expanded ? "See Less" : "See More"}</Text>
-                </Pressable>
+                <Button
+                  label={expanded ? "See Less" : "See More"}
+                  variant="outline"
+                  onPress={() => setExpanded((prev) => !prev)}
+                  style={styles.toggleButton}
+                />
               ) : null}
             </>
           )}
-        </View>
+        </Card>
       </ScrollView>
     </SafeAreaView>
   );
@@ -204,96 +212,73 @@ export default function ImpactScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 16,
     gap: 14,
+    paddingBottom: 28,
   },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 24,
   },
   mutedText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
   errorCard: {
     width: "100%",
     maxWidth: 380,
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 24,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#dceae4",
   },
   errorTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     marginBottom: 8,
   },
   errorMessage: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
     marginBottom: 18,
-  },
-  retryButton: {
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  retryButtonText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "700",
   },
   inlineErrorBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#fdecec",
-    borderRadius: 12,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   inlineErrorText: {
     flex: 1,
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
   },
   inlineRetryText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
     fontWeight: "700",
-  },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#dceae4",
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   sectionSubtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 2,
     marginBottom: 14,
   },
@@ -301,62 +286,40 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  statBox: {
-    flex: 1,
-    backgroundColor: "#f3faf7",
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 6,
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1f9d73",
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#4a5d55",
-    marginTop: 4,
-    textAlign: "center",
-    lineHeight: 14,
-  },
   footnote: {
     fontSize: 11,
-    color: "#6b7d75",
+    color: colors.textMuted,
     marginTop: 10,
     lineHeight: 16,
   },
   topDonorCard: {
-    backgroundColor: "#e8f7f1",
-    borderRadius: 14,
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
     padding: 16,
     alignItems: "center",
     marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "#bfe5d5",
   },
   trophy: {
     fontSize: 28,
     marginBottom: 4,
   },
   topDonorLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
-    color: "#187a59",
+    color: colors.accentBright,
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   topDonorName: {
     fontSize: 18,
-    fontWeight: "700",
-    color: "#11221b",
+    fontWeight: "800",
+    color: colors.white,
     marginTop: 2,
   },
   topDonorKg: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1f9d73",
+    color: colors.primaryMint,
     marginTop: 2,
   },
   leaderRow: {
@@ -364,16 +327,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: 12,
+    borderRadius: radius.md,
     marginBottom: 8,
-    backgroundColor: "#fbfefd",
+    backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: "#e6f0ec",
+    borderColor: colors.border,
     gap: 10,
   },
   leaderRowMe: {
-    backgroundColor: "#e8f7f1",
-    borderColor: "#1f9d73",
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
     borderWidth: 1.5,
   },
   rankBadge: {
@@ -383,26 +346,32 @@ const styles = StyleSheet.create({
   rankText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
   rankTextMe: {
-    color: "#187a59",
+    color: colors.primary,
   },
   avatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#d3e5dd",
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarMe: {
-    backgroundColor: "#1f9d73",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   avatarText: {
     fontSize: 12,
     fontWeight: "700",
-    color: "#ffffff",
+    color: colors.text,
+  },
+  avatarTextMe: {
+    color: colors.white,
   },
   leaderInfo: {
     flex: 1,
@@ -416,57 +385,49 @@ const styles = StyleSheet.create({
   leaderName: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#11221b",
+    color: colors.text,
     flexShrink: 1,
   },
   leaderNameMe: {
     fontWeight: "700",
-    color: "#11221b",
   },
   youPill: {
-    backgroundColor: "#1f9d73",
+    backgroundColor: colors.accent,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: radius.pill,
   },
   youPillText: {
-    color: "#ffffff",
+    color: colors.text,
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   progressTrack: {
     height: 6,
-    backgroundColor: "#dceae4",
+    backgroundColor: colors.border,
     borderRadius: 3,
     overflow: "hidden",
   },
   progressFill: {
     height: 6,
-    backgroundColor: "#1f9d73",
+    backgroundColor: colors.primary,
     borderRadius: 3,
+  },
+  progressFillMe: {
+    backgroundColor: colors.accent,
   },
   leaderKg: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#2b4339",
+    color: colors.textSecondary,
     minWidth: 58,
     textAlign: "right",
   },
   leaderKgMe: {
-    color: "#187a59",
+    color: colors.primary,
   },
   toggleButton: {
     marginTop: 6,
-    borderWidth: 1,
-    borderColor: "#1f9d73",
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  toggleButtonText: {
-    color: "#1f9d73",
-    fontSize: 14,
-    fontWeight: "700",
   },
   emptyBox: {
     paddingVertical: 24,
@@ -475,11 +436,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
     textAlign: "center",
   },
