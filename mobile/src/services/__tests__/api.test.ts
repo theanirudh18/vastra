@@ -1,4 +1,12 @@
-import { ApiError, fetchBinsRequest, fetchMeRequest, submitScanRequest } from "@/services/api";
+import {
+  ApiError,
+  fetchBinsRequest,
+  fetchImpactRequest,
+  fetchLeaderboardRequest,
+  fetchMeRequest,
+  submitScanRequest,
+  updateProfileRequest,
+} from "@/services/api";
 
 const originalFetch = globalThis.fetch;
 
@@ -129,5 +137,55 @@ describe("API client", () => {
       reason: "cooldown",
       retryAfterSeconds: 1800,
     });
+  });
+
+  it("updates profile with Bearer token and surfaces 409 duplicate email", async () => {
+    mockFetchOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            success: true,
+            profile: {
+              id: 1,
+              name: "New Name",
+              email: "new@example.com",
+              points: 10,
+              donations: 1,
+            },
+          }),
+          { status: 200 }
+        )
+    );
+    const updated = await updateProfileRequest("tok-123", {
+      name: "New Name",
+      email: "new@example.com",
+    });
+    expect(updated.profile.name).toBe("New Name");
+
+    mockFetchOnce(
+      async () =>
+        new Response(JSON.stringify({ error: "Email already registered" }), { status: 409 })
+    );
+    await expect(
+      updateProfileRequest("tok-123", { name: "New Name", email: "dup@example.com" })
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("fetches leaderboard and global impact with Zod validation", async () => {
+    mockFetchOnce(
+      async () =>
+        new Response(JSON.stringify([{ id: 1, name: "Alice", total_kg: "5.25" }]), { status: 200 })
+    );
+    const leaders = await fetchLeaderboardRequest();
+    expect(leaders).toEqual([{ id: 1, name: "Alice", total_kg: 5.25 }]);
+
+    mockFetchOnce(
+      async () =>
+        new Response(JSON.stringify({ kg: "12.50", families: 3, co2: "250.00", volunteers: 0 }), {
+          status: 200,
+        })
+    );
+    const impact = await fetchImpactRequest();
+    expect(impact.co2).toBe(250);
   });
 });

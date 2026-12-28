@@ -1,30 +1,18 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 
 export default function HomeScreen() {
-  const { user, totalKg, familiesHelped, logout } = useAuth();
+  const { user, totalKg, familiesHelped } = useAuth();
   const router = useRouter();
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  async function handleLogout() {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await logout();
-    } finally {
-      setLoggingOut(false);
-    }
-  }
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <View style={styles.card}>
         <Text style={styles.logo}>♻️</Text>
         <Text style={styles.title}>ClothCycle</Text>
-        <Text style={styles.subtitle}>Signed in as {user?.name ?? "Donor"}</Text>
+        <Text style={styles.subtitle}>Welcome, {user?.name ?? "Donor"}</Text>
         <Text style={styles.email}>{user?.email ?? ""}</Text>
 
         <View style={styles.statsRow}>
@@ -38,7 +26,7 @@ export default function HomeScreen() {
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statValue}>{familiesHelped}</Text>
-            <Text style={styles.statLabel}>Families</Text>
+            <Text style={styles.statLabel}>Families (est.)</Text>
           </View>
         </View>
 
@@ -46,16 +34,8 @@ export default function HomeScreen() {
           <Text style={styles.primaryButtonText}>Find Donation Bins</Text>
         </Pressable>
 
-        <Pressable
-          style={[styles.logoutButton, loggingOut && styles.buttonDisabled]}
-          disabled={loggingOut}
-          onPress={() => void handleLogout()}
-        >
-          {loggingOut ? (
-            <ActivityIndicator color="#a52828" />
-          ) : (
-            <Text style={styles.logoutText}>Log Out</Text>
-          )}
+        <Pressable style={styles.secondaryButton} onPress={() => router.push("/(app)/(tabs)/scan")}>
+          <Text style={styles.secondaryButtonText}>Scan Bin QR Code</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -120,9 +100,10 @@ const styles = StyleSheet.create({
     color: "#1f9d73",
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: "#556860",
     marginTop: 2,
+    textAlign: "center",
   },
   primaryButton: {
     width: "100%",
@@ -130,29 +111,24 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 10,
   },
   primaryButtonText: {
     color: "#ffffff",
     fontSize: 16,
     fontWeight: "700",
   },
-  logoutButton: {
+  secondaryButton: {
     width: "100%",
-    backgroundColor: "#fdecec",
+    backgroundColor: "#eef6f2",
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: "#cde0d8",
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
   },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  logoutText: {
-    color: "#a52828",
+  secondaryButtonText: {
+    color: "#187a59",
     fontSize: 16,
     fontWeight: "700",
   },

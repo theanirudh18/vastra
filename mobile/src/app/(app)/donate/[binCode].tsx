@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { queryClient } from "@/lib/queryClient";
 import type { ScanResponse } from "@/schemas/api";
 import { ApiError, fetchBinByCodeRequest, submitScanRequest } from "@/services/api";
 import { getToken } from "@/services/token";
@@ -51,7 +52,12 @@ export default function DonateScreen() {
     onSuccess: async (data) => {
       setFormError(null);
       setResult(data);
-      await refreshProfile();
+      await Promise.all([
+        refreshProfile(),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+        queryClient.invalidateQueries({ queryKey: ["leaderboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["impact"] }),
+      ]);
     },
     onError: async (err) => {
       if (err instanceof ApiError && err.status === 401) {

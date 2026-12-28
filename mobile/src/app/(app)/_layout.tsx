@@ -24,6 +24,16 @@ export default function AppLayout() {
           headerBackTitle: "Scan",
         }}
       />
+      <Stack.Screen
+        name="edit-profile"
+        options={{
+          title: "Edit Profile",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTintColor: "#11221b",
+          headerTitleStyle: { fontWeight: "700" },
+          headerBackTitle: "Profile",
+        }}
+      />
     </Stack>
   );
 }

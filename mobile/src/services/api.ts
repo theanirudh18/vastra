@@ -3,9 +3,15 @@ import {
   authResponseSchema,
   binSchema,
   binsListSchema,
+  impactSchema,
+  leaderboardListSchema,
   profileResponseSchema,
   scanResponseSchema,
+  updateProfileResponseSchema,
+  type ImpactSummary,
+  type LeaderboardEntry,
   type ScanResponse,
+  type UpdateProfileResponse,
 } from "@/schemas/api";
 import type { AuthResponse, ProfileResponse } from "@/types/auth";
 import type { Bin } from "@/types/bin";
@@ -183,4 +189,23 @@ export function submitScanRequest(
     token,
     body: payload,
   });
+}
+
+export function updateProfileRequest(
+  token: string,
+  payload: { name: string; email: string }
+): Promise<UpdateProfileResponse> {
+  return apiRequest("/user/me", updateProfileResponseSchema, {
+    method: "PUT",
+    token,
+    body: payload,
+  });
+}
+
+export function fetchLeaderboardRequest(): Promise<LeaderboardEntry[]> {
+  return apiRequest("/leaderboard", leaderboardListSchema, { method: "GET" });
+}
+
+export function fetchImpactRequest(): Promise<ImpactSummary> {
+  return apiRequest("/leaderboard/impact", impactSchema, { method: "GET" });
 }

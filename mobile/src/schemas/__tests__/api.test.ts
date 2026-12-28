@@ -2,6 +2,8 @@ import {
   authResponseSchema,
   binSchema,
   binsListSchema,
+  impactSchema,
+  leaderboardListSchema,
   profileResponseSchema,
 } from "@/schemas/api";
 
@@ -78,6 +80,48 @@ describe("API Zod schemas", () => {
     expect(profile.success).toBe(true);
     if (profile.success) {
       expect(profile.data.badges[0].min_kg).toBe(1);
+    }
+  });
+
+  it("validates donation history, leaderboard, and impact schemas", () => {
+    const profile = profileResponseSchema.safeParse({
+      success: true,
+      profile: { id: 1, name: "A", email: "a@b.com", points: 10, donations: 1 },
+      totalKg: 2.5,
+      familiesHelped: 0,
+      history: [
+        {
+          id: 5,
+          user_id: 1,
+          bin_id: 2,
+          items: 2,
+          weight_kg: "2.50",
+          points_earned: 20,
+          created_at: "2026-12-27T10:00:00.000Z",
+        },
+      ],
+      badges: [],
+    });
+    expect(profile.success).toBe(true);
+    if (profile.success) {
+      expect(profile.data.history[0].weight_kg).toBe(2.5);
+    }
+
+    const lb = leaderboardListSchema.safeParse([{ id: 1, name: "Alice", total_kg: "10.50" }]);
+    expect(lb.success).toBe(true);
+    if (lb.success) {
+      expect(lb.data[0].total_kg).toBe(10.5);
+    }
+
+    const impact = impactSchema.safeParse({
+      kg: "42.50",
+      families: 10,
+      co2: "850.00",
+      volunteers: 0,
+    });
+    expect(impact.success).toBe(true);
+    if (impact.success) {
+      expect(impact.data.co2).toBe(850);
     }
   });
 });

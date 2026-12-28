@@ -23,6 +23,22 @@ export const authResponseSchema = z.object({
   user: userSchema,
 });
 
+export const updateProfileResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string().optional(),
+  profile: userSchema,
+});
+
+export const donationSchema = z.object({
+  id: z.coerce.number().int(),
+  user_id: z.coerce.number().int(),
+  bin_id: z.coerce.number().int(),
+  items: z.coerce.number().int(),
+  weight_kg: z.coerce.number(),
+  points_earned: z.coerce.number(),
+  created_at: z.string(),
+});
+
 export const badgeSchema = z.object({
   id: z.coerce.number().int(),
   key: z.string(),
@@ -39,7 +55,7 @@ export const profileResponseSchema = z.object({
   profile: userSchema,
   totalKg: z.coerce.number().default(0),
   familiesHelped: z.coerce.number().default(0),
-  history: z.array(z.unknown()).default([]),
+  history: z.array(donationSchema).default([]),
   badges: z.array(badgeSchema).default([]),
 });
 
@@ -97,5 +113,24 @@ export const scanResponseSchema = z.object({
   newBadges: z.array(scanBadgeSchema).default([]),
 });
 
+export const leaderboardEntrySchema = z.object({
+  id: z.coerce.number().int(),
+  name: z.string(),
+  total_kg: z.coerce.number().default(0),
+});
+
+export const leaderboardListSchema = z.array(leaderboardEntrySchema);
+
+export const impactSchema = z.object({
+  kg: z.coerce.number().default(0),
+  families: z.coerce.number().default(0),
+  co2: z.coerce.number().default(0),
+  volunteers: z.coerce.number().default(0),
+});
+
+export type Donation = z.infer<typeof donationSchema>;
 export type ScanBadge = z.infer<typeof scanBadgeSchema>;
 export type ScanResponse = z.infer<typeof scanResponseSchema>;
+export type UpdateProfileResponse = z.infer<typeof updateProfileResponseSchema>;
+export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
+export type ImpactSummary = z.infer<typeof impactSchema>;

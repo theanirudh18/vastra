@@ -1,3 +1,5 @@
+import type { Donation } from "@/schemas/api";
+
 export interface User {
   id: number;
   name: string;
@@ -28,6 +30,6 @@ export interface ProfileResponse {
   profile: User;
   totalKg: number;
   familiesHelped: number;
-  history: unknown[];
+  history: Donation[];
   badges: Badge[];
 }

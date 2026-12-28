@@ -14,6 +14,7 @@ interface AuthContextValue {
   bootstrapError: string | null;
   retrySession: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  updateUser: (nextUser: User) => void;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -150,6 +151,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const updateUser = useCallback((nextUser: User) => {
+    setUser(nextUser);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -160,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bootstrapError,
         retrySession: restoreSession,
         refreshProfile,
+        updateUser,
         login,
         register,
         logout,
