@@ -54,9 +54,12 @@ function RootNavigator() {
     }
   }, [authStatus, onboardingStatus, segments, router]);
 
+  const useLightStatusBar =
+    !introDone || (onboardingStatus !== "needed" && authStatus === "authenticated");
+
   return (
     <View style={{ flex: 1 }}>
-      <StatusBar style={introDone ? "dark" : "light"} />
+      <StatusBar style={useLightStatusBar ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />

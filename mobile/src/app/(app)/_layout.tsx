@@ -2,10 +2,14 @@ import { Stack } from "expo-router";
 import { colors } from "@/constants/vastraTheme";
 
 const headerOptions = {
-  headerStyle: { backgroundColor: colors.surface },
-  headerTintColor: colors.primary,
-  headerTitleStyle: { fontWeight: "700" as const, color: colors.text },
-  headerShadowVisible: false,
+  headerStyle: {
+    backgroundColor: colors.primary,
+    borderBottomWidth: 3,
+    borderBottomColor: colors.accent,
+  },
+  headerTintColor: colors.white,
+  headerTitleStyle: { fontWeight: "800" as const, fontSize: 19, color: colors.white },
+  headerShadowVisible: true,
 };
 
 export default function AppLayout() {
