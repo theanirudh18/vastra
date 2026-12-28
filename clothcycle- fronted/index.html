@@ -515,24 +515,30 @@
 </section>
 
 
-    <!-- DONATE -->
+    <!-- DONATE / PICKUP REQUEST -->
     <section id="donate" class="screen" style="display:none;">
       <div class="wrap">
         <div class="donate-panel card--panel">
-          <h2 class="section-title">Donate / Volunteer</h2>
+          <h2 class="section-title">Request Pickup (Large Donations)</h2>
+          <p class="muted" style="margin-bottom:14px;">
+            For large donations (minimum <span id="pickupMinKgLabel">10</span> kg). Pickup requests do not award eco-points or badges.
+          </p>
           <form id="donateForm" onsubmit="handleDonate(event)" class="donate-form">
-            <label>Name<input id="d_name" required></label>
-            <label>Email<input id="d_email" type="email" required></label>
-            <label>Location<input id="d_location" required></label>
-            
-            <label>Estimated items<input id="d_items" type="number" min="1" required></label>
-            <label class="check"><input id="d_pickup" type="checkbox"> Request pickup</label>
+            <label>Pickup Address<input id="d_address" maxlength="255" placeholder="Street, area, landmark" required></label>
+            <label>Phone Number<input id="d_phone" type="tel" maxlength="30" placeholder="+91 98765 43210" required></label>
+            <label>Estimated weight (kg)<input id="d_kg" type="number" min="10" max="500" step="0.01" value="10" required></label>
+            <label>Preferred date<input id="d_date" type="date" required></label>
+            <label>Notes (optional)<textarea id="d_notes" maxlength="500" rows="3" placeholder="Gate instructions, landmark, timing"></textarea></label>
 
             <div class="form-actions">
-              <button class="btn btn-primary" type="submit">Submit Request</button>
+              <button id="pickupSubmitBtn" class="btn btn-primary" type="submit">Submit Request</button>
               <button class="btn btn-ghost" type="button" onclick="navigateTo('home')">Cancel</button>
             </div>
           </form>
+
+          <hr style="margin:24px 0; border:none; border-top:1px solid rgba(56,181,138,0.2);">
+          <h3>My Pickup Requests</h3>
+          <div id="myPickupsList" class="donation-list"></div>
         </div>
       </div>
     </section>

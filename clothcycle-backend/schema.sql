@@ -122,3 +122,23 @@ CREATE TABLE impact (
 -- Ensure one global row
 INSERT INTO impact (total_kg, families_helped, co2_saved_kg)
 VALUES (0,0,0);
+
+-- ============================
+-- PICKUP REQUESTS TABLE
+-- ============================
+CREATE TABLE pickup_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    phone VARCHAR(30) NOT NULL,
+    estimated_kg DECIMAL(6,2) NOT NULL,
+    preferred_date DATE NOT NULL,
+    notes VARCHAR(500) DEFAULT NULL,
+    status ENUM('pending','scheduled','completed','cancelled') NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_pickups_user_created (user_id, created_at),
+    INDEX idx_pickups_status_date (status, preferred_date),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

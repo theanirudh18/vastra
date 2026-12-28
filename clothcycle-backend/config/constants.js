@@ -26,6 +26,18 @@ export function getScanLimits() {
   };
 }
 
+export function getPickupLimits() {
+  const minKg = parseNumberEnv("PICKUP_MIN_KG", 10, { min: 1 });
+  const maxKg = parseNumberEnv("PICKUP_MAX_KG", 500, { min: minKg });
+  const maxOpen = parseNumberEnv("PICKUP_MAX_OPEN", 3, { min: 1, integer: true });
+
+  return {
+    minKg,
+    maxKg,
+    maxOpen,
+  };
+}
+
 export const WEIGHT_BADGES = [
   { key: "beginner", name: "Beginner", description: "Donated at least 1 kg of clothes", icon: "🟢", min_kg: 1 },
   { key: "helper", name: "Helper", description: "Donated at least 5 kg of clothes", icon: "🔵", min_kg: 5 },

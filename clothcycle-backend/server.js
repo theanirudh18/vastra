@@ -8,15 +8,17 @@ import binRoutes from "./routes/bins.js";
 import scanRoutes from "./routes/scan.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import userRoutes from "./routes/user.js";
-import { getScanLimits } from "./config/constants.js";
+import pickupRoutes from "./routes/pickups.js";
+import { getPickupLimits, getScanLimits } from "./config/constants.js";
 
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
   console.error("FATAL: JWT_SECRET environment variable is required.");
   process.exit(1);
 }
 
-// Validate scan limit env configuration eagerly at startup
+// Validate limit env configuration eagerly at startup
 getScanLimits();
+getPickupLimits();
 
 const app = express();
 
@@ -46,6 +48,7 @@ app.use("/api/bins", binRoutes);
 app.use("/api/scan", scanRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/user", userRoutes);
+app.use("/api/pickups", pickupRoutes);
 
 app.use("/qr", express.static("qr"));
 

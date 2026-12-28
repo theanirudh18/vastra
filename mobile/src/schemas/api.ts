@@ -134,3 +134,35 @@ export type ScanResponse = z.infer<typeof scanResponseSchema>;
 export type UpdateProfileResponse = z.infer<typeof updateProfileResponseSchema>;
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
 export type ImpactSummary = z.infer<typeof impactSchema>;
+
+export const pickupStatusSchema = z.enum(["pending", "scheduled", "completed", "cancelled"]);
+
+export const pickupSchema = z.object({
+  id: z.coerce.number().int(),
+  address: z.string(),
+  phone: z.string(),
+  estimated_kg: z.coerce.number(),
+  preferred_date: z.string(),
+  notes: z.string().nullable().default(null),
+  status: pickupStatusSchema,
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+export const pickupsListResponseSchema = z.object({
+  success: z.boolean(),
+  requests: z.array(pickupSchema).default([]),
+  minKg: z.coerce.number().default(10),
+  maxKg: z.coerce.number().default(500),
+  maxOpen: z.coerce.number().int().default(3),
+});
+
+export const pickupMutationResponseSchema = z.object({
+  success: z.boolean(),
+  request: pickupSchema,
+});
+
+export type PickupStatus = z.infer<typeof pickupStatusSchema>;
+export type PickupRequest = z.infer<typeof pickupSchema>;
+export type PickupsListResponse = z.infer<typeof pickupsListResponseSchema>;
+export type PickupMutationResponse = z.infer<typeof pickupMutationResponseSchema>;

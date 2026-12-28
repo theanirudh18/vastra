@@ -5,11 +5,15 @@ import {
   binsListSchema,
   impactSchema,
   leaderboardListSchema,
+  pickupMutationResponseSchema,
+  pickupsListResponseSchema,
   profileResponseSchema,
   scanResponseSchema,
   updateProfileResponseSchema,
   type ImpactSummary,
   type LeaderboardEntry,
+  type PickupMutationResponse,
+  type PickupsListResponse,
   type ScanResponse,
   type UpdateProfileResponse,
 } from "@/schemas/api";
@@ -47,7 +51,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   token?: string | null;
   timeoutMs?: number;
@@ -208,4 +212,39 @@ export function fetchLeaderboardRequest(): Promise<LeaderboardEntry[]> {
 
 export function fetchImpactRequest(): Promise<ImpactSummary> {
   return apiRequest("/leaderboard/impact", impactSchema, { method: "GET" });
+}
+
+export function fetchMyPickupsRequest(token: string): Promise<PickupsListResponse> {
+  return apiRequest("/pickups/mine", pickupsListResponseSchema, {
+    method: "GET",
+    token,
+  });
+}
+
+export function createPickupRequest(
+  token: string,
+  payload: {
+    address: string;
+    phone: string;
+    estimatedKg: number;
+    preferredDate: string;
+    notes: string;
+  }
+): Promise<PickupMutationResponse> {
+  return apiRequest("/pickups", pickupMutationResponseSchema, {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export function cancelPickupRequest(token: string, id: number): Promise<PickupMutationResponse> {
+  return apiRequest(
+    `/pickups/${encodeURIComponent(String(id))}/cancel`,
+    pickupMutationResponseSchema,
+    {
+      method: "PATCH",
+      token,
+    }
+  );
 }
