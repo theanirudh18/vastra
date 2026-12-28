@@ -128,6 +128,14 @@ mysql -u root -p clothcycle < backend/schema.sql
 npm start
 ```
 
+---
+
+## 🔮 Future Enhancements
+
+- **Server-side location check on scan**, once real bin locations are set up.
+
+---
+
 📄 License
 
 MIT License © 2025 ANIRUDH SINGH

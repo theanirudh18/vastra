@@ -192,6 +192,10 @@ export default function ProfileScreen() {
           <Pressable style={styles.editButton} onPress={() => router.push("/(app)/edit-profile")}>
             <Text style={styles.editButtonText}>Edit Profile</Text>
           </Pressable>
+
+          <Pressable style={styles.pickupsButton} onPress={() => router.push("/(app)/pickups")}>
+            <Text style={styles.editButtonText}>My Pickup Requests</Text>
+          </Pressable>
         </View>
 
         {/* Badges */}
@@ -501,6 +505,15 @@ const styles = StyleSheet.create({
     color: "#1f9d73",
     fontSize: 15,
     fontWeight: "700",
+  },
+  pickupsButton: {
+    marginTop: 10,
+    backgroundColor: "#eef6f2",
+    borderWidth: 1,
+    borderColor: "#cde0d8",
+    borderRadius: 12,
+    paddingVertical: 11,
+    alignItems: "center",
   },
   sectionTitle: {
     fontSize: 18,

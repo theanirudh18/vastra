@@ -34,6 +34,25 @@ export default function AppLayout() {
           headerBackTitle: "Profile",
         }}
       />
+      <Stack.Screen
+        name="pickups/index"
+        options={{
+          title: "Pickup Requests",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTintColor: "#11221b",
+          headerTitleStyle: { fontWeight: "700" },
+        }}
+      />
+      <Stack.Screen
+        name="pickups/new"
+        options={{
+          title: "Request Pickup",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTintColor: "#11221b",
+          headerTitleStyle: { fontWeight: "700" },
+          headerBackTitle: "Pickups",
+        }}
+      />
     </Stack>
   );
 }

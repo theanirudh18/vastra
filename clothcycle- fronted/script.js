@@ -101,6 +101,7 @@ function navigateTo(section) {
 
   if (section === "bins") loadBins();
   if (section === "profile") loadProfileToUI();
+  if (section === "donate") loadMyPickups();
   
   if (section === "impact") {
     renderImpact();
@@ -789,11 +790,118 @@ function toggleMobileMenu() {
   document.querySelector(".mobile-menu-toggle")?.classList.toggle("active");
 }
 
-function handleDonate(e) {
+async function loadMyPickups() {
+  const box = safeGet("myPickupsList");
+  const minLabel = safeGet("pickupMinKgLabel");
+  const kgInput = safeGet("d_kg");
+  const dateInput = safeGet("d_date");
+  if (!box) return;
+
+  if (dateInput && !dateInput.value) {
+    const todayIst = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    dateInput.min = todayIst;
+    dateInput.value = todayIst;
+  }
+
+  if (!localStorage.getItem("token")) {
+    box.innerHTML = `<p class="muted">Please sign in to view or submit pickup requests.</p>`;
+    return;
+  }
+
+  box.innerHTML = `<p class="muted">Loading pickup requests...</p>`;
+
+  try {
+    const data = await apiFetch("/pickups/mine");
+    if (minLabel) minLabel.innerText = String(data.minKg);
+    if (kgInput) {
+      kgInput.min = String(data.minKg);
+      kgInput.max = String(data.maxKg);
+    }
+
+    const requests = data.requests || [];
+    if (!requests.length) {
+      box.innerHTML = `<p class="muted">No pickup requests yet.</p>`;
+      return;
+    }
+
+    box.innerHTML = "";
+    requests.forEach(r => {
+      const card = document.createElement("div");
+      card.className = "donation-item";
+      const canCancel = r.status === "pending" || r.status === "scheduled";
+      card.innerHTML = `
+        <strong>${escapeHtml(r.estimated_kg)} kg — ${escapeHtml(String(r.status).toUpperCase())}</strong><br>
+        <span>${escapeHtml(r.address)}</span><br>
+        <span class="muted">Date: ${escapeHtml(r.preferred_date)} · Phone: ${escapeHtml(r.phone)}</span>
+        ${r.notes ? `<br><span class="muted">Notes: ${escapeHtml(r.notes)}</span>` : ""}
+        ${canCancel ? `<div style="margin-top:8px;"><button class="btn small btn-outline" type="button">Cancel Request</button></div>` : ""}
+      `;
+      if (canCancel) {
+        card.querySelector("button").onclick = () => cancelPickup(r.id);
+      }
+      box.appendChild(card);
+    });
+  } catch (err) {
+    if (err.status === 401) {
+      signOut();
+      return;
+    }
+    box.innerHTML = `<p class="muted">Error: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+async function cancelPickup(id) {
+  if (!confirm("Cancel this pickup request?")) return;
+  try {
+    await apiFetch(`/pickups/${encodeURIComponent(id)}/cancel`, { method: "PATCH" });
+    loadMyPickups();
+  } catch (err) {
+    if (err.status === 401) {
+      signOut();
+      return;
+    }
+    alert("Could not cancel request: " + err.message);
+  }
+}
+
+async function handleDonate(e) {
   e.preventDefault();
-  alert("Pickup requests are not connected to the backend yet. Please select a donation bin on the map to log your donation.");
-  e.target.reset();
-  navigateTo("bins");
+  if (!localStorage.getItem("token")) {
+    alert("Please sign in to submit a pickup request.");
+    navigateTo("login");
+    return;
+  }
+
+  const btn = safeGet("pickupSubmitBtn");
+  const address = safeGet("d_address").value.trim();
+  const phone = safeGet("d_phone").value.trim();
+  const estimatedKg = Number(safeGet("d_kg").value);
+  const preferredDate = safeGet("d_date").value.trim();
+  const notes = safeGet("d_notes").value.trim();
+
+  if (btn) btn.disabled = true;
+  try {
+    await apiFetch("/pickups", {
+      method: "POST",
+      body: JSON.stringify({ address, phone, estimatedKg, preferredDate, notes })
+    });
+    alert("Pickup request submitted! (Pickup requests do not award points or badges.)");
+    e.target.reset();
+    loadMyPickups();
+  } catch (err) {
+    if (err.status === 401) {
+      signOut();
+      return;
+    }
+    alert("Pickup request failed: " + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 function handleContactForm(e) {

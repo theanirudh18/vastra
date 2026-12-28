@@ -37,6 +37,13 @@ export default function HomeScreen() {
         <Pressable style={styles.secondaryButton} onPress={() => router.push("/(app)/(tabs)/scan")}>
           <Text style={styles.secondaryButtonText}>Scan Bin QR Code</Text>
         </Pressable>
+
+        <Pressable
+          style={[styles.secondaryButton, styles.thirdButton]}
+          onPress={() => router.push("/(app)/pickups")}
+        >
+          <Text style={styles.secondaryButtonText}>Request Pickup (Large Donations)</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -131,5 +138,8 @@ const styles = StyleSheet.create({
     color: "#187a59",
     fontSize: 16,
     fontWeight: "700",
+  },
+  thirdButton: {
+    marginTop: 10,
   },
 });

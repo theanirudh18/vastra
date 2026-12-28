@@ -242,6 +242,27 @@ export async function runMigration(dbName = process.env.DB_NAME) {
       `Backfilled ${backfilled} badge award(s) across ${userTotals.length} user(s)`
     );
 
+    // 9. Ensure pickup_requests table exists
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS pickup_requests (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        address VARCHAR(255) NOT NULL,
+        phone VARCHAR(30) NOT NULL,
+        estimated_kg DECIMAL(6,2) NOT NULL,
+        preferred_date DATE NOT NULL,
+        notes VARCHAR(500) DEFAULT NULL,
+        status ENUM('pending','scheduled','completed','cancelled') NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+        INDEX idx_pickups_user_created (user_id, created_at),
+        INDEX idx_pickups_status_date (status, preferred_date),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    actions.push("Ensured pickup_requests table exists");
+
     return { dbName, actions, backfilled, usersChecked: userTotals.length };
   } finally {
     await conn.end();
