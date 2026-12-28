@@ -791,12 +791,6 @@ function toggleMobileMenu() {
   document.querySelector(".mobile-menu-toggle")?.classList.toggle("active");
 }
 
-function simulateScanPrompt() {
-  const input = prompt("Enter a bin code to simulate a scan:", "BIN01");
-  if (!input || !input.trim()) return;
-  showScanSuccessModal(input.trim().toUpperCase());
-}
-
 function handleDonate(e) {
   e.preventDefault();
   alert("Pickup requests are not connected to the backend yet. Please select a donation bin on the map to log your donation.");
@@ -816,7 +810,6 @@ function handleContactForm(e) {
 
 window.startQRScanner = startQRScanner;
 window.stopQRScanner = stopQRScanner;
-window.simulateScanPrompt = simulateScanPrompt;
 window.toggleMobileMenu = toggleMobileMenu;
 window.handleDonate = handleDonate;
 window.handleContactForm = handleContactForm;
