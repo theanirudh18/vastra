@@ -6,10 +6,12 @@ import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { VastraSplash } from "@/components/vastra/VastraSplash";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { OnboardingProvider, useOnboarding } from "@/context/OnboardingContext";
 import { queryClient } from "@/lib/queryClient";
 
 function RootNavigator() {
-  const { status } = useAuth();
+  const { status: authStatus } = useAuth();
+  const { status: onboardingStatus } = useOnboarding();
   const segments = useSegments();
   const router = useRouter();
   const [introDone, setIntroDone] = useState(false);
@@ -21,7 +23,21 @@ function RootNavigator() {
   useEffect(() => {
     const firstSegment = segments[0];
 
-    if (status === "loading" || status === "unreachable") {
+    if (onboardingStatus === "loading") {
+      if (firstSegment !== undefined) {
+        router.replace("/");
+      }
+      return;
+    }
+
+    if (onboardingStatus === "needed") {
+      if (firstSegment !== "onboarding") {
+        router.replace("/onboarding");
+      }
+      return;
+    }
+
+    if (authStatus === "loading" || authStatus === "unreachable") {
       if (firstSegment !== undefined) {
         router.replace("/");
       }
@@ -31,18 +47,19 @@ function RootNavigator() {
     const inAuthGroup = firstSegment === "(auth)";
     const inAppGroup = firstSegment === "(app)";
 
-    if (status === "authenticated" && !inAppGroup) {
+    if (authStatus === "authenticated" && !inAppGroup) {
       router.replace("/(app)/(tabs)");
-    } else if (status === "unauthenticated" && !inAuthGroup) {
+    } else if (authStatus === "unauthenticated" && !inAuthGroup) {
       router.replace("/(auth)/login");
     }
-  }, [status, segments, router]);
+  }, [authStatus, onboardingStatus, segments, router]);
 
   return (
     <View style={{ flex: 1 }}>
       <StatusBar style={introDone ? "dark" : "light"} />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(app)" />
       </Stack>
@@ -55,9 +72,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <RootNavigator />
-        </AuthProvider>
+        <OnboardingProvider>
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
+        </OnboardingProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

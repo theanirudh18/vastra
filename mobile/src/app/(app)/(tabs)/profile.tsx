@@ -11,6 +11,7 @@ import { StatCard } from "@/components/vastra/StatCard";
 import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useOnboarding } from "@/context/OnboardingContext";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
 import { formatKg, getBadgeRemainingKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
@@ -24,6 +25,7 @@ import {
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, logout, updateUser } = useAuth();
+  const { replayOnboarding } = useOnboarding();
 
   const [selectedMonth, setSelectedMonth] = useState("all");
   const [showAllHistory, setShowAllHistory] = useState(false);
@@ -372,6 +374,15 @@ export default function ProfileScreen() {
             </>
           )}
         </Card>
+
+        {__DEV__ ? (
+          <Button
+            label="Replay onboarding (Dev)"
+            variant="outline"
+            icon="scan"
+            onPress={() => void replayOnboarding()}
+          />
+        ) : null}
 
         <Button
           label="Log Out"
