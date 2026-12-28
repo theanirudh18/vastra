@@ -93,6 +93,12 @@ export default function LoginScreen() {
               editable={!submitting}
             />
 
+            <View style={styles.forgotRow}>
+              <Link href="/(auth)/forgot-password" style={styles.forgotLink}>
+                Forgot password?
+              </Link>
+            </View>
+
             <Button
               label="Sign In"
               size="lg"
@@ -189,6 +195,16 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     marginTop: 6,
+  },
+  forgotRow: {
+    alignItems: "flex-end",
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  forgotLink: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: "700",
   },
   footerRow: {
     flexDirection: "row",

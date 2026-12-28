@@ -23,6 +23,11 @@ export const authResponseSchema = z.object({
   user: userSchema,
 });
 
+export const passwordResetMessageResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+});
+
 export const updateProfileResponseSchema = z.object({
   success: z.boolean(),
   message: z.string().optional(),
@@ -129,6 +134,7 @@ export const impactSchema = z.object({
 });
 
 export type Donation = z.infer<typeof donationSchema>;
+export type PasswordResetMessageResponse = z.infer<typeof passwordResetMessageResponseSchema>;
 export type ScanBadge = z.infer<typeof scanBadgeSchema>;
 export type ScanResponse = z.infer<typeof scanResponseSchema>;
 export type UpdateProfileResponse = z.infer<typeof updateProfileResponseSchema>;

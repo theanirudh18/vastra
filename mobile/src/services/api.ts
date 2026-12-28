@@ -5,6 +5,7 @@ import {
   binsListSchema,
   impactSchema,
   leaderboardListSchema,
+  passwordResetMessageResponseSchema,
   pickupMutationResponseSchema,
   pickupsListResponseSchema,
   profileResponseSchema,
@@ -12,6 +13,7 @@ import {
   updateProfileResponseSchema,
   type ImpactSummary,
   type LeaderboardEntry,
+  type PasswordResetMessageResponse,
   type PickupMutationResponse,
   type PickupsListResponse,
   type ScanResponse,
@@ -163,6 +165,26 @@ export function registerRequest(payload: {
 
 export function loginRequest(payload: { email: string; password: string }): Promise<AuthResponse> {
   return apiRequest("/auth/login", authResponseSchema, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function forgotPasswordRequest(payload: {
+  email: string;
+}): Promise<PasswordResetMessageResponse> {
+  return apiRequest("/auth/forgot-password", passwordResetMessageResponseSchema, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function resetPasswordRequest(payload: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<PasswordResetMessageResponse> {
+  return apiRequest("/auth/reset-password", passwordResetMessageResponseSchema, {
     method: "POST",
     body: payload,
   });
