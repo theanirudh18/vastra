@@ -223,6 +223,21 @@ export default function HomeScreen() {
             variant="outline"
             onPress={() => router.push("/(app)/pickups")}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open clothing donation guide"
+            style={({ pressed }) => [styles.guideLinkCard, pressed && styles.guideLinkPressed]}
+            onPress={() => router.push("/(app)/clothing-guide")}
+          >
+            <View style={styles.guideIconWrap}>
+              <AppIcon name="guide" size={20} color={colors.primary} />
+            </View>
+            <View style={styles.guideCopy}>
+              <Text style={styles.guideTitle}>Clothing Guide</Text>
+              <Text style={styles.guideSubtitle}>Accepted items & how to prepare</Text>
+            </View>
+            <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+          </Pressable>
         </View>
 
         {/* Recent donations */}
@@ -402,6 +417,41 @@ const styles = StyleSheet.create({
   },
   actionsBlock: {
     gap: 10,
+  },
+  guideLinkCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  guideLinkPressed: {
+    opacity: 0.85,
+  },
+  guideIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guideCopy: {
+    flex: 1,
+  },
+  guideTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  guideSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 1,
   },
   sectionHeader: {
     flexDirection: "row",

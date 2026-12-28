@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
@@ -109,6 +109,15 @@ export default function ScanScreen() {
             Hold steady with good lighting. Scanning automatically verifies the bin and opens the
             donation form.
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open clothing guide"
+            style={styles.guideLink}
+            onPress={() => router.push("/(app)/clothing-guide")}
+          >
+            <AppIcon name="guide" size={16} color={colors.primary} />
+            <Text style={styles.guideLinkText}>What can I donate? View Clothing Guide</Text>
+          </Pressable>
         </View>
       )}
     </SafeAreaView>
@@ -201,6 +210,19 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
+  },
+  guideLink: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 4,
+  },
+  guideLinkText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primary,
   },
   errorPanel: {
     backgroundColor: colors.surface,

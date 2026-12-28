@@ -35,6 +35,9 @@ const ICONS = {
   add: { ios: "plus.circle.fill", android: "add", web: "add" },
   edit: { ios: "pencil", android: "edit", web: "edit" },
   share: { ios: "square.and.arrow.up", android: "share", web: "share" },
+  guide: { ios: "book.fill", android: "menu_book", web: "menu_book" },
+  cancel: { ios: "xmark.circle.fill", android: "cancel", web: "cancel" },
+  chevronRight: { ios: "chevron.right", android: "chevron_right", web: "chevron_right" },
 } as const satisfies Record<string, IconSpec>;
 
 export type AppIconName = keyof typeof ICONS;
