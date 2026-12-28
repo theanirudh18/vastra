@@ -1,4 +1,4 @@
-import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
+import { ApiError, fetchBinsRequest, fetchMeRequest, submitScanRequest } from "@/services/api";
 
 const originalFetch = globalThis.fetch;
 
@@ -73,5 +73,61 @@ describe("API client", () => {
     }
     expect(caught).toBeInstanceOf(ApiError);
     expect((caught as ApiError).message).toContain("Unexpected response");
+  });
+
+  it("submits /scan with Bearer token and validates newBadges", async () => {
+    let seenAuth = "";
+    let seenBody = "";
+    mockFetchOnce(async (_url, init) => {
+      const headers = init?.headers as Record<string, string>;
+      seenAuth = headers.Authorization;
+      seenBody = String(init?.body ?? "");
+      return new Response(
+        JSON.stringify({
+          success: true,
+          awardedPoints: 30,
+          totalKg: 5.5,
+          newBadges: [
+            {
+              key: "helper",
+              name: "Helper",
+              description: "Donated at least 5 kg of clothes",
+              icon: "🔵",
+              min_kg: 5,
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    });
+
+    const res = await submitScanRequest("tok-123", { binCode: "BIN01", items: 3, kg: 2.5 });
+    expect(seenAuth).toBe("Bearer tok-123");
+    expect(JSON.parse(seenBody)).toEqual({ binCode: "BIN01", items: 3, kg: 2.5 });
+    expect(res.awardedPoints).toBe(30);
+    expect(res.newBadges[0].key).toBe("helper");
+  });
+
+  it("surfaces cooldown reason and retryAfterSeconds on HTTP 429", async () => {
+    mockFetchOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: "Cooldown active for this bin.",
+            reason: "cooldown",
+            retryAfterSeconds: 1800,
+          }),
+          { status: 429, headers: { "Retry-After": "1800" } }
+        )
+    );
+
+    await expect(
+      submitScanRequest("tok-123", { binCode: "BIN01", items: 1, kg: 1 })
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 429,
+      reason: "cooldown",
+      retryAfterSeconds: 1800,
+    });
   });
 });

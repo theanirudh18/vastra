@@ -81,3 +81,21 @@ export const binSchema: z.ZodType<Bin> = rawBinSchema.transform((raw): Bin => {
 });
 
 export const binsListSchema = z.array(binSchema);
+
+export const scanBadgeSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  description: z.string().default(""),
+  icon: z.string().default(""),
+  min_kg: z.coerce.number(),
+});
+
+export const scanResponseSchema = z.object({
+  success: z.boolean(),
+  awardedPoints: z.coerce.number(),
+  totalKg: z.coerce.number(),
+  newBadges: z.array(scanBadgeSchema).default([]),
+});
+
+export type ScanBadge = z.infer<typeof scanBadgeSchema>;
+export type ScanResponse = z.infer<typeof scanResponseSchema>;

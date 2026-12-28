@@ -4,6 +4,8 @@ import {
   binSchema,
   binsListSchema,
   profileResponseSchema,
+  scanResponseSchema,
+  type ScanResponse,
 } from "@/schemas/api";
 import type { AuthResponse, ProfileResponse } from "@/types/auth";
 import type { Bin } from "@/types/bin";
@@ -12,18 +14,29 @@ import type { z } from "zod";
 export class ApiError extends Error {
   status: number | null;
   isUnreachable: boolean;
+  reason: string | null;
+  retryAfterSeconds: number | null;
 
   constructor(
     message: string,
     {
       status = null,
       isUnreachable = false,
-    }: { status?: number | null; isUnreachable?: boolean } = {}
+      reason = null,
+      retryAfterSeconds = null,
+    }: {
+      status?: number | null;
+      isUnreachable?: boolean;
+      reason?: string | null;
+      retryAfterSeconds?: number | null;
+    } = {}
   ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.isUnreachable = isUnreachable;
+    this.reason = reason;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -92,18 +105,28 @@ async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    const serverMessage =
-      data && typeof data === "object" && "error" in data && typeof data.error === "string"
-        ? data.error
-        : null;
+    const bodyObj = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+    const serverMessage = bodyObj && typeof bodyObj.error === "string" ? bodyObj.error : null;
+    const reason = bodyObj && typeof bodyObj.reason === "string" ? bodyObj.reason : null;
+    const headerRetry = response.headers?.get?.("retry-after");
+    const bodyRetry =
+      bodyObj && typeof bodyObj.retryAfterSeconds === "number"
+        ? bodyObj.retryAfterSeconds
+        : headerRetry && Number.isFinite(Number(headerRetry))
+          ? Number(headerRetry)
+          : null;
+
     if (response.status >= 500) {
       throw new ApiError(serverMessage ?? "Server error. Please try again shortly.", {
         status: response.status,
         isUnreachable: true,
+        reason,
       });
     }
     throw new ApiError(serverMessage ?? `Request failed (${response.status}).`, {
       status: response.status,
+      reason,
+      retryAfterSeconds: bodyRetry,
     });
   }
 
@@ -149,4 +172,15 @@ export function fetchBinsRequest(): Promise<Bin[]> {
 export function fetchBinByCodeRequest(binCode: string): Promise<Bin> {
   const encoded = encodeURIComponent(binCode);
   return apiRequest(`/bins/code/${encoded}`, binSchema, { method: "GET" });
+}
+
+export function submitScanRequest(
+  token: string,
+  payload: { binCode: string; items: number; kg: number }
+): Promise<ScanResponse> {
+  return apiRequest("/scan", scanResponseSchema, {
+    method: "POST",
+    token,
+    body: payload,
+  });
 }

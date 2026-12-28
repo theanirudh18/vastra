@@ -14,6 +14,16 @@ export default function AppLayout() {
           headerBackTitle: "Bins",
         }}
       />
+      <Stack.Screen
+        name="donate/[binCode]"
+        options={{
+          title: "Log Donation",
+          headerStyle: { backgroundColor: "#ffffff" },
+          headerTintColor: "#11221b",
+          headerTitleStyle: { fontWeight: "700" },
+          headerBackTitle: "Scan",
+        }}
+      />
     </Stack>
   );
 }

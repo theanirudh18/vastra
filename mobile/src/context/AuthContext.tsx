@@ -13,6 +13,7 @@ interface AuthContextValue {
   familiesHelped: number;
   bootstrapError: string | null;
   retrySession: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -129,6 +130,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus("unauthenticated");
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    const storedToken = await getToken();
+    if (!storedToken) return;
+    try {
+      const me = await fetchMeRequest(storedToken);
+      setUser(me.profile);
+      setTotalKg(me.totalKg);
+      setFamiliesHelped(me.familiesHelped);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        await clearToken();
+        queryClient.clear();
+        setUser(null);
+        setTotalKg(0);
+        setFamiliesHelped(0);
+        setStatus("unauthenticated");
+      }
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -138,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         familiesHelped,
         bootstrapError,
         retrySession: restoreSession,
+        refreshProfile,
         login,
         register,
         logout,
