@@ -1,6 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  DEFAULT_MONTHLY_GOAL_KG,
+  MONTHLY_GOAL_MAX_KG,
+  MONTHLY_GOAL_MIN_KG,
+} from "@/utils/monthlyGoal";
 
 const ONBOARDING_SEEN_KEY = "vastra_onboarding_seen";
+const MONTHLY_GOAL_KEY_PREFIX = "vastra_monthly_goal_user_";
 
 export async function getOnboardingSeen(): Promise<boolean> {
   const value = await AsyncStorage.getItem(ONBOARDING_SEEN_KEY);
@@ -13,4 +19,19 @@ export async function setOnboardingSeen(seen: boolean): Promise<void> {
   } else {
     await AsyncStorage.removeItem(ONBOARDING_SEEN_KEY);
   }
+}
+
+export async function getMonthlyGoalKg(userId: number): Promise<number> {
+  const raw = await AsyncStorage.getItem(`${MONTHLY_GOAL_KEY_PREFIX}${userId}`);
+  if (!raw) return DEFAULT_MONTHLY_GOAL_KG;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < MONTHLY_GOAL_MIN_KG || parsed > MONTHLY_GOAL_MAX_KG) {
+    return DEFAULT_MONTHLY_GOAL_KG;
+  }
+  return Number(parsed.toFixed(2));
+}
+
+export async function setMonthlyGoalKg(userId: number, kg: number): Promise<void> {
+  const normalized = Number(kg.toFixed(2));
+  await AsyncStorage.setItem(`${MONTHLY_GOAL_KEY_PREFIX}${userId}`, String(normalized));
 }
