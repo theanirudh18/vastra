@@ -31,7 +31,7 @@ This project includes:
 
 ### 📊 Impact Tracking  
 - Total kg donated  
-- Families helped  
+- Families helped (estimated)  
 - Eco-points earned  
 - Environmental impact summary  
 

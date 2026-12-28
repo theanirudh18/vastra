@@ -684,11 +684,9 @@ async function renderImpact() {
     safeGet("impact-kg").innerText = d.kg;
     safeGet("impact-families").innerText = d.families;
     safeGet("impact-co2").innerText = d.co2;
-    safeGet("impact-volunteers").innerText = d.volunteers;
 
     safeGet("cnt-kg").innerText = d.kg;
     safeGet("cnt-fam").innerText = d.families;
-    safeGet("cnt-vol").innerText = d.volunteers;
 
   } catch {}
 }
