@@ -28,6 +28,14 @@ import {
 } from "@/utils/history";
 import { getFirstName } from "@/utils/shareImpact";
 
+type ProfileTab = "history" | "badges" | "settings";
+
+const PROFILE_TABS: readonly { key: ProfileTab; label: string }[] = [
+  { key: "history", label: "History" },
+  { key: "badges", label: "Badges" },
+  { key: "settings", label: "Settings" },
+];
+
 const THEME_OPTIONS: readonly { mode: ThemeMode; label: string }[] = [
   { mode: "system", label: "Auto" },
   { mode: "light", label: "Light" },
@@ -46,6 +54,7 @@ export default function ProfileScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [shareModalVisible, setShareModalVisible] = useState(false);
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
+  const [activeTab, setActiveTab] = useState<ProfileTab>("history");
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -200,7 +209,7 @@ export default function ProfileScreen() {
 
           <View style={styles.statsRow}>
             <StatCard value={String(profile?.points ?? 0)} label="Points" accent />
-            <StatCard value={totalKg.toFixed(2)} label="kg donated" />
+            <StatCard value={formatKg(totalKg)} label="kg donated" />
             <StatCard value={String(familiesHelped)} label="Families (est.)" />
           </View>
 
@@ -212,285 +221,306 @@ export default function ProfileScreen() {
           />
         </Card>
 
-        <Card>
-          <Text style={styles.sectionTitle}>Badges</Text>
-          {badges.length === 0 ? (
-            <StateCard
-              bare
-              icon="award"
-              title="No badges available"
-              message="Badges will appear here once configured on the server."
-            />
-          ) : (
-            <>
-              {badgeProgress.nextBadge ? (
-                <View style={styles.progressCard}>
-                  <View style={styles.progressHeader}>
-                    <View style={styles.progressTitleRow}>
-                      <AppIcon
-                        name={getBadgeIconName(badgeProgress.nextBadge.key)}
-                        size={16}
-                        color={colors.primaryText}
-                      />
-                      <Text style={styles.progressTitle}>Next: {badgeProgress.nextBadge.name}</Text>
-                    </View>
-                    <Text style={styles.progressPct}>{badgeProgress.progressPercent}%</Text>
-                  </View>
-                  <View style={styles.progressTrack}>
-                    <View
-                      style={[styles.progressFill, { width: `${badgeProgress.progressPercent}%` }]}
-                    />
-                  </View>
-                  <Text style={styles.progressHint}>
-                    {formatKg(badgeProgress.remainingKg)} kg to go ({badgeProgress.earnedCount}/
-                    {badges.length} unlocked)
-                  </Text>
-                </View>
-              ) : (
-                <Text style={styles.allUnlockedText}>All {badges.length} badges unlocked!</Text>
-              )}
-
-              {badgeProgress.earnedCount === 0 ? (
-                <Text style={styles.noEarnedHint}>
-                  No badges earned yet — donate at least {formatKg(badges[0]?.min_kg ?? 1)} kg to
-                  unlock your first badge.
+        <View style={styles.segmentBar} accessibilityRole="tablist">
+          {PROFILE_TABS.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={[styles.segmentTab, active && styles.segmentTabActive]}
+                onPress={() => setActiveTab(tab.key)}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {tab.label}
                 </Text>
-              ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
 
-              <View style={styles.badgesGrid}>
-                {badges.map((badge) => {
-                  const neededKg = getBadgeRemainingKg(badge.min_kg, totalKg);
-                  return (
-                    <View
-                      key={badge.key}
-                      style={[
-                        styles.badgeChip,
-                        badge.earned ? styles.badgeChipEarned : styles.badgeChipLocked,
-                      ]}
-                    >
+        {activeTab === "badges" ? (
+          <Card>
+            <Text style={styles.sectionTitle}>Badges</Text>
+            {badges.length === 0 ? (
+              <StateCard
+                bare
+                icon="award"
+                title="No badges available"
+                message="Badges will appear here once configured on the server."
+              />
+            ) : (
+              <>
+                {badgeProgress.nextBadge ? (
+                  <View style={styles.progressCard}>
+                    <View style={styles.progressHeader}>
+                      <View style={styles.progressTitleRow}>
+                        <AppIcon
+                          name={getBadgeIconName(badgeProgress.nextBadge.key)}
+                          size={16}
+                          color={colors.primaryText}
+                        />
+                        <Text style={styles.progressTitle}>
+                          Next: {badgeProgress.nextBadge.name}
+                        </Text>
+                      </View>
+                      <Text style={styles.progressPct}>{badgeProgress.progressPercent}%</Text>
+                    </View>
+                    <View style={styles.progressTrack}>
                       <View
                         style={[
-                          styles.badgeIconCircle,
-                          badge.earned ? styles.badgeIconEarned : styles.badgeIconLocked,
+                          styles.progressFill,
+                          { width: `${badgeProgress.progressPercent}%` },
                         ]}
-                      >
-                        <AppIcon
-                          name={badge.earned ? getBadgeIconName(badge.key) : "lock"}
-                          size={20}
-                          color={badge.earned ? colors.primaryText : colors.textMuted}
-                        />
-                      </View>
-                      <Text
-                        style={[
-                          styles.badgeName,
-                          badge.earned ? styles.badgeNameEarned : styles.badgeNameLocked,
-                        ]}
-                        numberOfLines={1}
-                        ellipsizeMode="tail"
-                      >
-                        {badge.name}
-                      </Text>
-                      <Text style={styles.badgeMinKg}>
-                        {badge.earned
-                          ? `${formatKg(badge.min_kg)} kg`
-                          : `${formatKg(neededKg)} kg to go`}
-                      </Text>
+                      />
                     </View>
-                  );
-                })}
-              </View>
-            </>
-          )}
-        </Card>
+                    <Text style={styles.progressHint}>
+                      {formatKg(badgeProgress.remainingKg)} kg to go ({badgeProgress.earnedCount}/
+                      {badges.length} unlocked)
+                    </Text>
+                  </View>
+                ) : (
+                  <Text style={styles.allUnlockedText}>All {badges.length} badges unlocked!</Text>
+                )}
 
-        <Card>
-          <Text style={styles.sectionTitle}>Donation History</Text>
-
-          {history.length === 0 ? (
-            <StateCard
-              bare
-              icon="inbox"
-              title="No donations yet"
-              message="Scan a Vastra bin QR code to record your first donation."
-              actionLabel="Scan Bin QR Code"
-              actionIcon="scan"
-              onAction={() => router.push("/(app)/(tabs)/scan")}
-            />
-          ) : (
-            <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterRow}
-              >
-                <Pressable
-                  style={[styles.filterChip, selectedMonth === "all" && styles.filterChipActive]}
-                  onPress={() => handleSelectMonth("all")}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      selectedMonth === "all" && styles.filterChipTextActive,
-                    ]}
-                  >
-                    All ({totalCount})
+                {badgeProgress.earnedCount === 0 ? (
+                  <Text style={styles.noEarnedHint}>
+                    No badges earned yet — donate at least {formatKg(badges[0]?.min_kg ?? 1)} kg to
+                    unlock your first badge.
                   </Text>
-                </Pressable>
-                {availableMonths.map((month) => {
-                  const active = selectedMonth === month;
-                  return (
-                    <Pressable
-                      key={month}
-                      style={[styles.filterChip, active && styles.filterChipActive]}
-                      onPress={() => handleSelectMonth(month)}
-                    >
-                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                        {month}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+                ) : null}
 
-              {groups.map((group) => (
-                <View key={group.month} style={styles.monthGroup}>
-                  <Text style={styles.monthHeader}>{group.month}</Text>
-                  {group.items.map((item) => (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View receipt for donation of ${item.items} items`}
-                      style={({ pressed }) => [styles.historyItem, pressed && styles.itemPressed]}
-                      onPress={() => setSelectedDonation(item)}
-                    >
-                      <View style={styles.historyTop}>
-                        <Text style={styles.historyMain}>
-                          {item.items} {item.items === 1 ? "item" : "items"} —{" "}
-                          {Number(item.weight_kg).toFixed(2)} kg
+                <View style={styles.badgesGrid}>
+                  {badges.map((badge) => {
+                    const neededKg = getBadgeRemainingKg(badge.min_kg, totalKg);
+                    return (
+                      <View
+                        key={badge.key}
+                        style={[
+                          styles.badgeChip,
+                          badge.earned ? styles.badgeChipEarned : styles.badgeChipLocked,
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.badgeIconCircle,
+                            badge.earned ? styles.badgeIconEarned : styles.badgeIconLocked,
+                          ]}
+                        >
+                          <AppIcon
+                            name={badge.earned ? getBadgeIconName(badge.key) : "lock"}
+                            size={20}
+                            color={badge.earned ? colors.primaryText : colors.textMuted}
+                          />
+                        </View>
+                        <Text
+                          style={[
+                            styles.badgeName,
+                            badge.earned ? styles.badgeNameEarned : styles.badgeNameLocked,
+                          ]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                        >
+                          {badge.name}
                         </Text>
-                        <Text style={styles.historyPoints}>+{item.points_earned} pts</Text>
-                      </View>
-                      <Text style={styles.historyMeta}>
-                        {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
-                      </Text>
-                      <View style={styles.historyFooter}>
-                        <Text style={styles.historyDate}>
-                          {formatDonationTimestamp(item.created_at)}
+                        <Text style={styles.badgeMinKg}>
+                          {badge.earned
+                            ? `${formatKg(badge.min_kg)} kg`
+                            : `${formatKg(neededKg)} kg to go`}
                         </Text>
-                        <Text style={styles.receiptHint}>View receipt</Text>
                       </View>
-                    </Pressable>
-                  ))}
+                    );
+                  })}
                 </View>
-              ))}
+              </>
+            )}
+          </Card>
+        ) : null}
 
-              {selectedMonth === "all" && totalCount > HISTORY_PREVIEW_LIMIT ? (
-                <Button
-                  label={showAllHistory || !hasMore ? "Show Less" : "See More"}
-                  variant="outline"
-                  onPress={() => setShowAllHistory((prev) => !prev)}
-                  style={styles.toggleButton}
-                />
-              ) : null}
-            </>
-          )}
-        </Card>
+        {activeTab === "history" ? (
+          <Card>
+            <Text style={styles.sectionTitle}>Donation History</Text>
 
-        <Card>
-          <Text style={styles.sectionTitle}>Account & Settings</Text>
-
-          <View style={styles.menuList}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit profile"
-              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
-              onPress={() => router.push("/(app)/edit-profile")}
-            >
-              <View style={styles.menuIconWrap}>
-                <AppIcon name="profile" size={18} color={colors.primaryText} />
-              </View>
-              <Text style={styles.menuLabel}>Edit Profile</Text>
-              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change password"
-              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
-              onPress={() => router.push("/(app)/change-password")}
-            >
-              <View style={styles.menuIconWrap}>
-                <AppIcon name="lock" size={18} color={colors.primaryText} />
-              </View>
-              <Text style={styles.menuLabel}>Change Password</Text>
-              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="My pickup requests"
-              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
-              onPress={() => router.push("/(app)/pickups")}
-            >
-              <View style={styles.menuIconWrap}>
-                <AppIcon name="shipping" size={18} color={colors.primaryText} />
-              </View>
-              <Text style={styles.menuLabel}>My Pickup Requests</Text>
-              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Clothing guide"
-              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
-              onPress={() => router.push("/(app)/clothing-guide")}
-            >
-              <View style={styles.menuIconWrap}>
-                <AppIcon name="guide" size={18} color={colors.primaryText} />
-              </View>
-              <Text style={styles.menuLabel}>Clothing Guide</Text>
-              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-              style={({ pressed }) => [
-                styles.menuRow,
-                styles.menuRowLast,
-                pressed && styles.itemPressed,
-              ]}
-              onPress={() => router.push("/(app)/notifications")}
-            >
-              <View style={styles.menuIconWrap}>
-                <AppIcon name="bell" size={18} color={colors.primaryText} />
-              </View>
-              <Text style={styles.menuLabel}>Notifications</Text>
-              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
-            </Pressable>
-          </View>
-
-          <Text style={styles.subSettingLabel}>Appearance</Text>
-          <View style={styles.themeRow} accessibilityRole="radiogroup">
-            {THEME_OPTIONS.map((opt) => {
-              const selected = themeMode === opt.mode;
-              return (
-                <Pressable
-                  key={opt.mode}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${opt.label} theme`}
-                  style={[styles.themeOption, selected && styles.themeOptionActive]}
-                  onPress={() => void setThemeMode(opt.mode)}
+            {history.length === 0 ? (
+              <StateCard
+                bare
+                icon="inbox"
+                title="No donations yet"
+                message="Scan a Vastra bin QR code to record your first donation."
+                actionLabel="Scan Bin QR Code"
+                actionIcon="scan"
+                onAction={() => router.push("/(app)/(tabs)/scan")}
+              />
+            ) : (
+              <>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filterRow}
                 >
-                  <Text style={[styles.themeOptionText, selected && styles.themeOptionTextActive]}>
-                    {opt.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Card>
+                  <Pressable
+                    style={[styles.filterChip, selectedMonth === "all" && styles.filterChipActive]}
+                    onPress={() => handleSelectMonth("all")}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        selectedMonth === "all" && styles.filterChipTextActive,
+                      ]}
+                    >
+                      All ({totalCount})
+                    </Text>
+                  </Pressable>
+                  {availableMonths.map((month) => {
+                    const active = selectedMonth === month;
+                    return (
+                      <Pressable
+                        key={month}
+                        style={[styles.filterChip, active && styles.filterChipActive]}
+                        onPress={() => handleSelectMonth(month)}
+                      >
+                        <Text
+                          style={[styles.filterChipText, active && styles.filterChipTextActive]}
+                        >
+                          {month}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+
+                {groups.map((group) => (
+                  <View key={group.month} style={styles.monthGroup}>
+                    <Text style={styles.monthHeader}>{group.month}</Text>
+                    {group.items.map((item) => (
+                      <Pressable
+                        key={item.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View receipt for donation of ${item.items} items`}
+                        style={({ pressed }) => [styles.historyItem, pressed && styles.itemPressed]}
+                        onPress={() => setSelectedDonation(item)}
+                      >
+                        <View style={styles.historyTop}>
+                          <Text style={styles.historyMain}>
+                            {item.items} {item.items === 1 ? "item" : "items"} —{" "}
+                            {Number(item.weight_kg).toFixed(2)} kg
+                          </Text>
+                          <Text style={styles.historyPoints}>+{item.points_earned} pts</Text>
+                        </View>
+                        <Text style={styles.historyMeta}>
+                          {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
+                        </Text>
+                        <View style={styles.historyFooter}>
+                          <Text style={styles.historyDate}>
+                            {formatDonationTimestamp(item.created_at)}
+                          </Text>
+                          <Text style={styles.receiptHint}>View receipt</Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ))}
+
+                {selectedMonth === "all" && totalCount > HISTORY_PREVIEW_LIMIT ? (
+                  <Button
+                    label={showAllHistory || !hasMore ? "Show Less" : "See More"}
+                    variant="outline"
+                    onPress={() => setShowAllHistory((prev) => !prev)}
+                    style={styles.toggleButton}
+                  />
+                ) : null}
+              </>
+            )}
+          </Card>
+        ) : null}
+
+        {activeTab === "settings" ? (
+          <Card>
+            <Text style={styles.sectionTitle}>Account & Settings</Text>
+
+            <View style={styles.menuList}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
+                style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+                onPress={() => router.push("/(app)/edit-profile")}
+              >
+                <View style={styles.menuIconWrap}>
+                  <AppIcon name="profile" size={18} color={colors.primaryText} />
+                </View>
+                <Text style={styles.menuLabel}>Edit Profile</Text>
+                <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change password"
+                style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+                onPress={() => router.push("/(app)/change-password")}
+              >
+                <View style={styles.menuIconWrap}>
+                  <AppIcon name="lock" size={18} color={colors.primaryText} />
+                </View>
+                <Text style={styles.menuLabel}>Change Password</Text>
+                <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="My pickup requests"
+                style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+                onPress={() => router.push("/(app)/pickups")}
+              >
+                <View style={styles.menuIconWrap}>
+                  <AppIcon name="shipping" size={18} color={colors.primaryText} />
+                </View>
+                <Text style={styles.menuLabel}>My Pickup Requests</Text>
+                <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clothing guide"
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  styles.menuRowLast,
+                  pressed && styles.itemPressed,
+                ]}
+                onPress={() => router.push("/(app)/clothing-guide")}
+              >
+                <View style={styles.menuIconWrap}>
+                  <AppIcon name="guide" size={18} color={colors.primaryText} />
+                </View>
+                <Text style={styles.menuLabel}>Clothing Guide</Text>
+                <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.subSettingLabel}>Appearance</Text>
+            <View style={styles.themeRow} accessibilityRole="radiogroup">
+              {THEME_OPTIONS.map((opt) => {
+                const selected = themeMode === opt.mode;
+                return (
+                  <Pressable
+                    key={opt.mode}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${opt.label} theme`}
+                    style={[styles.themeOption, selected && styles.themeOptionActive]}
+                    onPress={() => void setThemeMode(opt.mode)}
+                  >
+                    <Text
+                      style={[styles.themeOptionText, selected && styles.themeOptionTextActive]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
 
         {__DEV__ ? (
           <Button
@@ -612,6 +642,33 @@ function createStyles(colors: ThemeColors) {
       flexDirection: "row",
       gap: 8,
       marginBottom: 14,
+    },
+    segmentBar: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 4,
+      gap: 4,
+    },
+    segmentTab: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: radius.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    segmentTabActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: colors.white,
     },
     menuList: {
       borderRadius: radius.md,

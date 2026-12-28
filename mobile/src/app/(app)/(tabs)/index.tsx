@@ -194,8 +194,12 @@ export default function HomeScreen() {
 
         {/* 3 stat cards */}
         <View style={styles.statsRow}>
-          <StatCard value={String(points)} label="Points" accent />
-          <StatCard value={totalKg.toFixed(1)} label="kg donated" />
+          <StatCard
+            value={badges.length > 0 ? `${badgeProgress.earnedCount}/${badges.length}` : "0"}
+            label="Badges"
+            accent
+          />
+          <StatCard value={formatKg(totalKg)} label="kg donated" />
           <StatCard value={String(familiesHelped)} label="Families (est.)" />
         </View>
 

@@ -298,10 +298,7 @@ export default function BinsScreen() {
           {locating ? (
             <ActivityIndicator size="small" color={colors.primaryText} />
           ) : (
-            <View style={styles.locationBtnContent}>
-              <AppIcon name="myLocation" size={16} color={colors.primaryText} />
-              <Text style={styles.locationButtonText}>My Location</Text>
-            </View>
+            <AppIcon name="myLocation" size={20} color={colors.primaryText} />
           )}
         </Pressable>
       </View>
@@ -470,14 +467,14 @@ function createStyles(colors: ThemeColors) {
       position: "absolute",
       right: 12,
       bottom: 12,
+      width: 44,
+      height: 44,
       backgroundColor: colors.surface,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: radius.pill,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: colors.borderStrong,
-      minWidth: 112,
       alignItems: "center",
+      justifyContent: "center",
       ...Platform.select({
         android: { elevation: 3 },
         ios: {
@@ -491,19 +488,9 @@ function createStyles(colors: ThemeColors) {
     buttonDisabled: {
       opacity: 0.7,
     },
-    locationBtnContent: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
     skeletonWrap: {
       padding: 16,
       gap: 12,
-    },
-    locationButtonText: {
-      color: colors.text,
-      fontSize: 13,
-      fontWeight: "700",
     },
     callout: {
       width: 190,
