@@ -2,7 +2,7 @@ const BIN_CODE_RE = /^BIN\d{2,}$/i;
 
 export type QrParseResult = { ok: true; binCode: string } | { ok: false; error: string };
 
-const INVALID_QR_MESSAGE = "This isn't a ClothCycle bin QR code. Please scan a bin QR label.";
+const INVALID_QR_MESSAGE = "This isn't a Vastra bin QR code. Please scan a bin QR label.";
 
 export function parseBinQrPayload(rawText: string): QrParseResult {
   const trimmed = rawText.trim();

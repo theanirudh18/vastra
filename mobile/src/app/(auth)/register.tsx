@@ -1,10 +1,9 @@
 import { Link } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,8 +11,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 
+const iconSource = require("../../../assets/icon-v2.png");
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterScreen() {
@@ -61,10 +64,13 @@ export default function RegisterScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
-            <Text style={styles.logo}>♻️</Text>
+          <View style={styles.brandBlock}>
+            <Image source={iconSource} style={styles.logo} resizeMode="contain" />
+          </View>
+
+          <Card>
             <Text style={styles.title}>Create account</Text>
-            <Text style={styles.subtitle}>Join ClothCycle and track your donations</Text>
+            <Text style={styles.subtitle}>Join to donate with purpose</Text>
 
             {error ? (
               <View style={styles.errorBox}>
@@ -78,7 +84,7 @@ export default function RegisterScreen() {
               value={name}
               onChangeText={setName}
               placeholder="Your name"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               autoComplete="name"
               editable={!submitting}
             />
@@ -89,7 +95,7 @@ export default function RegisterScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -102,24 +108,20 @@ export default function RegisterScreen() {
               value={password}
               onChangeText={setPassword}
               placeholder="At least 6 characters"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="new-password"
               editable={!submitting}
             />
 
-            <Pressable
-              style={[styles.button, submitting && styles.buttonDisabled]}
-              disabled={submitting}
+            <Button
+              label="Create Account"
+              size="lg"
+              loading={submitting}
               onPress={() => void handleSubmit()}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.buttonText}>Create Account</Text>
-              )}
-            </Pressable>
+              style={styles.submitButton}
+            />
 
             <View style={styles.footerRow}>
               <Text style={styles.footerText}>Already have an account? </Text>
@@ -127,7 +129,7 @@ export default function RegisterScreen() {
                 Sign in
               </Link>
             </View>
-          </View>
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -137,7 +139,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -147,80 +149,60 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 20,
   },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 24,
-    shadowColor: "#0f1724",
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+  brandBlock: {
+    alignItems: "center",
+    marginBottom: 18,
   },
   logo: {
-    fontSize: 40,
-    textAlign: "center",
-    marginBottom: 8,
+    width: 112,
+    height: 112,
+    borderRadius: 26,
   },
   title: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     textAlign: "center",
   },
   subtitle: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     marginTop: 4,
     marginBottom: 20,
   },
   errorBox: {
-    backgroundColor: "#fdecec",
-    borderRadius: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.sm,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
   },
   errorText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 14,
     lineHeight: 20,
   },
   label: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1e332b",
+    color: colors.text,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#cde0d8",
-    borderRadius: 12,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: "#11221b",
-    backgroundColor: "#fbfefd",
+    color: colors.text,
+    backgroundColor: colors.background,
     marginBottom: 14,
   },
-  button: {
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
+  submitButton: {
     marginTop: 6,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
   },
   footerRow: {
     flexDirection: "row",
@@ -228,11 +210,11 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   footerText: {
-    color: "#556860",
+    color: colors.textSecondary,
     fontSize: 14,
   },
   link: {
-    color: "#1f9d73",
+    color: colors.primary,
     fontSize: 14,
     fontWeight: "700",
   },

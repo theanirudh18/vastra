@@ -1,8 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { VastraSplash } from "@/components/vastra/VastraSplash";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
 
@@ -10,6 +12,11 @@ function RootNavigator() {
   const { status } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const [introDone, setIntroDone] = useState(false);
+
+  const handleIntroFinish = useCallback(() => {
+    setIntroDone(true);
+  }, []);
 
   useEffect(() => {
     const firstSegment = segments[0];
@@ -32,11 +39,15 @@ function RootNavigator() {
   }, [status, segments, router]);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="(app)" />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <StatusBar style={introDone ? "dark" : "light"} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(app)" />
+      </Stack>
+      {!introDone ? <VastraSplash onFinish={handleIntroFinish} /> : null}
+    </View>
   );
 }
 
@@ -45,7 +56,6 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="dark" />
           <RootNavigator />
         </AuthProvider>
       </QueryClientProvider>

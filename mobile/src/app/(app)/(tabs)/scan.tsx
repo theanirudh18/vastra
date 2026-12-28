@@ -1,8 +1,11 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors } from "@/constants/vastraTheme";
 import { parseBinQrPayload } from "@/utils/qr";
 
 export default function ScanScreen() {
@@ -49,7 +52,7 @@ export default function ScanScreen() {
   if (!permission) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.mutedText}>Checking camera permission...</Text>
       </SafeAreaView>
     );
@@ -58,24 +61,20 @@ export default function ScanScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.card}>
+        <Card style={styles.card}>
           <Text style={styles.icon}>📷</Text>
           <Text style={styles.title}>Camera access required</Text>
           <Text style={styles.description}>
-            Donations are verified by scanning the QR code on a ClothCycle bin. Please allow camera
+            Donations are verified by scanning the QR code on a Vastra bin. Please allow camera
             access to continue.
           </Text>
 
           {permission.canAskAgain ? (
-            <Pressable style={styles.primaryButton} onPress={() => void requestPermission()}>
-              <Text style={styles.primaryButtonText}>Allow Camera</Text>
-            </Pressable>
+            <Button label="Allow Camera" onPress={() => void requestPermission()} />
           ) : (
-            <Pressable style={styles.primaryButton} onPress={() => void Linking.openSettings()}>
-              <Text style={styles.primaryButtonText}>Open Settings</Text>
-            </Pressable>
+            <Button label="Open Settings" onPress={() => void Linking.openSettings()} />
           )}
-        </View>
+        </Card>
       </SafeAreaView>
     );
   }
@@ -94,7 +93,7 @@ export default function ScanScreen() {
 
         <View style={styles.overlay} pointerEvents="none">
           <View style={styles.frame} />
-          <Text style={styles.overlayText}>Point your camera at a ClothCycle bin QR code</Text>
+          <Text style={styles.overlayText}>Point your camera at a Vastra bin QR code</Text>
         </View>
       </View>
 
@@ -102,9 +101,7 @@ export default function ScanScreen() {
         <View style={styles.errorPanel}>
           <Text style={styles.errorTitle}>Invalid QR code</Text>
           <Text style={styles.errorMessage}>{scanError}</Text>
-          <Pressable style={styles.primaryButton} onPress={handleScanAgain}>
-            <Text style={styles.primaryButtonText}>Scan Again</Text>
-          </Pressable>
+          <Button label="Scan Again" onPress={handleScanAgain} />
         </View>
       ) : (
         <View style={styles.hintPanel}>
@@ -121,29 +118,24 @@ export default function ScanScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0e1a15",
+    backgroundColor: "#0B2014",
   },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 24,
   },
   mutedText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
   card: {
     width: "100%",
     maxWidth: 380,
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 24,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#dceae4",
   },
   icon: {
     fontSize: 38,
@@ -152,13 +144,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     marginBottom: 8,
     textAlign: "center",
   },
   description: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 21,
     marginBottom: 20,
@@ -182,64 +174,52 @@ const styles = StyleSheet.create({
   frame: {
     width: 240,
     height: 240,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 3,
-    borderColor: "#38d39f",
+    borderColor: colors.accent,
     backgroundColor: "transparent",
   },
   overlayText: {
     marginTop: 20,
-    color: "#ffffff",
+    color: colors.white,
     fontSize: 15,
     fontWeight: "600",
     textAlign: "center",
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(20,83,45,0.82)",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
   },
   hintPanel: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     padding: 18,
     borderTopWidth: 1,
-    borderTopColor: "#dceae4",
+    borderTopColor: colors.border,
   },
   hintText: {
     fontSize: 14,
-    color: "#4a5d55",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
   },
   errorPanel: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     padding: 20,
     borderTopWidth: 1,
-    borderTopColor: "#f5c2c2",
+    borderTopColor: colors.dangerBorder,
     alignItems: "center",
   },
   errorTitle: {
     fontSize: 17,
     fontWeight: "700",
-    color: "#a52828",
+    color: colors.danger,
     marginBottom: 6,
   },
   errorMessage: {
     fontSize: 14,
-    color: "#4a5d55",
+    color: colors.textSecondary,
     textAlign: "center",
     marginBottom: 14,
     lineHeight: 20,
-  },
-  primaryButton: {
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
   },
 });

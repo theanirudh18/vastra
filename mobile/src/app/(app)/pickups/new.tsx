@@ -2,10 +2,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +11,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
 import { ApiError, createPickupRequest, fetchMyPickupsRequest } from "@/services/api";
@@ -23,7 +24,6 @@ export default function NewPickupScreen() {
   const router = useRouter();
   const { logout } = useAuth();
 
-  // Read configured minKg / maxKg from server cache (falls back to defaults before fetch finishes).
   const limitsQuery = useQuery({
     queryKey: ["pickups"],
     queryFn: async () => {
@@ -99,7 +99,7 @@ export default function NewPickupScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.title}>Schedule a pickup</Text>
             <Text style={styles.subtitle}>
               For large donations ({minKg}–{maxKg} kg). Pickup requests do not award eco-points or
@@ -118,7 +118,7 @@ export default function NewPickupScreen() {
               value={address}
               onChangeText={setAddress}
               placeholder="Street, area, landmark"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               multiline
               maxLength={255}
               editable={!mutation.isPending}
@@ -130,7 +130,7 @@ export default function NewPickupScreen() {
               value={phone}
               onChangeText={setPhone}
               placeholder="+91 98765 43210"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               keyboardType="phone-pad"
               maxLength={30}
               editable={!mutation.isPending}
@@ -144,7 +144,7 @@ export default function NewPickupScreen() {
               value={estimatedKgRaw}
               onChangeText={setEstimatedKgRaw}
               placeholder={String(minKg)}
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               keyboardType="decimal-pad"
               editable={!mutation.isPending}
             />
@@ -155,7 +155,7 @@ export default function NewPickupScreen() {
               value={preferredDate}
               onChangeText={setPreferredDate}
               placeholder={getKolkataToday()}
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               autoCapitalize="none"
               maxLength={10}
               editable={!mutation.isPending}
@@ -167,24 +167,20 @@ export default function NewPickupScreen() {
               value={notes}
               onChangeText={setNotes}
               placeholder="Gate instructions, landmark, timing"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               multiline
               maxLength={500}
               editable={!mutation.isPending}
             />
 
-            <Pressable
-              style={[styles.primaryButton, mutation.isPending && styles.buttonDisabled]}
-              disabled={mutation.isPending}
+            <Button
+              label="Submit Request"
+              size="lg"
+              loading={mutation.isPending}
               onPress={handleSubmit}
-            >
-              {mutation.isPending ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.primaryButtonText}>Submit Request</Text>
-              )}
-            </Pressable>
-          </View>
+              style={styles.submitButton}
+            />
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -194,7 +190,7 @@ export default function NewPickupScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -203,74 +199,53 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 28,
   },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: "#dceae4",
-  },
   title: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   subtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
     marginBottom: 16,
     lineHeight: 19,
   },
   errorBox: {
-    backgroundColor: "#fdecec",
-    borderRadius: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.sm,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
   },
   errorText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 14,
     lineHeight: 20,
   },
   label: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1e332b",
+    color: colors.text,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#cde0d8",
-    borderRadius: 12,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: "#11221b",
-    backgroundColor: "#fbfefd",
+    color: colors.text,
+    backgroundColor: colors.background,
     marginBottom: 14,
   },
   multiline: {
     minHeight: 74,
     textAlignVertical: "top",
   },
-  primaryButton: {
+  submitButton: {
     marginTop: 6,
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
   },
 });

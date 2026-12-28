@@ -1,50 +1,202 @@
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { StatCard } from "@/components/vastra/StatCard";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
+import { getToken } from "@/services/token";
+import { getNextBadgeProgress } from "@/utils/badges";
+import { formatDonationTimestamp, sortDonationsNewestFirst } from "@/utils/history";
 
 export default function HomeScreen() {
-  const { user, totalKg, familiesHelped } = useAuth();
+  const { user, totalKg: ctxTotalKg, familiesHelped: ctxFamilies, logout, updateUser } = useAuth();
   const router = useRouter();
+
+  const meQuery = useQuery({
+    queryKey: ["me"],
+    queryFn: async () => {
+      const token = await getToken();
+      if (!token) throw new ApiError("Authentication required", { status: 401 });
+      return fetchMeRequest(token);
+    },
+  });
+
+  const binsQuery = useQuery({
+    queryKey: ["bins"],
+    queryFn: fetchBinsRequest,
+    staleTime: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      void logout();
+    }
+  }, [meQuery.error, logout]);
+
+  useEffect(() => {
+    if (meQuery.data?.profile) {
+      updateUser(meQuery.data.profile);
+    }
+  }, [meQuery.data?.profile, updateUser]);
+
+  const binLabelMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const bin of binsQuery.data ?? []) {
+      map.set(bin.id, `${bin.name} (${bin.bin_code})`);
+    }
+    return map;
+  }, [binsQuery.data]);
+
+  const profile = meQuery.data?.profile ?? user;
+  const points = profile?.points ?? 0;
+  const totalKg = meQuery.data ? Number(meQuery.data.totalKg) : Number(ctxTotalKg);
+  const familiesHelped = meQuery.data?.familiesHelped ?? ctxFamilies;
+  const badges = useMemo(() => meQuery.data?.badges ?? [], [meQuery.data?.badges]);
+  const badgeProgress = useMemo(() => getNextBadgeProgress(badges, totalKg), [badges, totalKg]);
+
+  const recentDonations = useMemo(
+    () => sortDonationsNewestFirst(meQuery.data?.history ?? []).slice(0, 3),
+    [meQuery.data?.history]
+  );
+
+  const firstName = (profile?.name ?? "Donor").trim().split(/\s+/)[0] || "Donor";
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
-      <View style={styles.card}>
-        <Text style={styles.logo}>♻️</Text>
-        <Text style={styles.title}>ClothCycle</Text>
-        <Text style={styles.subtitle}>Welcome, {user?.name ?? "Donor"}</Text>
-        <Text style={styles.email}>{user?.email ?? ""}</Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={meQuery.isRefetching}
+            onRefresh={() => void meQuery.refetch()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {meQuery.error && !meQuery.data ? (
+          <View style={styles.inlineError}>
+            <Text style={styles.inlineErrorText}>
+              {meQuery.error instanceof Error
+                ? meQuery.error.message
+                : "Can't reach server right now."}
+            </Text>
+            <Pressable onPress={() => void meQuery.refetch()}>
+              <Text style={styles.inlineRetry}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
+        {/* Greeting banner with points */}
+        <Card style={styles.heroCard}>
+          <View style={styles.greetingRow}>
+            <View style={styles.greetingCopy}>
+              <Text style={styles.greeting}>Hi, {firstName}</Text>
+              <Text style={styles.tagline}>Donate with purpose</Text>
+            </View>
+            <View style={styles.pointsPill}>
+              <Text style={styles.pointsValue}>{points}</Text>
+              <Text style={styles.pointsLabel}>pts</Text>
+            </View>
+          </View>
+
+          {/* Next badge progress */}
+          {badges.length > 0 ? (
+            <View style={styles.badgeBlock}>
+              {badgeProgress.nextBadge ? (
+                <>
+                  <View style={styles.badgeHeader}>
+                    <Text style={styles.badgeTitle}>
+                      Next badge: {badgeProgress.nextBadge.icon} {badgeProgress.nextBadge.name}
+                    </Text>
+                    <Text style={styles.badgePct}>{badgeProgress.progressPercent}%</Text>
+                  </View>
+                  <View style={styles.progressTrack}>
+                    <View
+                      style={[styles.progressFill, { width: `${badgeProgress.progressPercent}%` }]}
+                    />
+                  </View>
+                  <Text style={styles.badgeHint}>
+                    {badgeProgress.remainingKg.toFixed(2)} kg to unlock ({badgeProgress.earnedCount}
+                    /{badges.length} earned)
+                  </Text>
+                </>
+              ) : (
+                <Text style={styles.allUnlocked}>All {badges.length} badges unlocked!</Text>
+              )}
+            </View>
+          ) : null}
+        </Card>
+
+        {/* 3 stat cards */}
         <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{user?.points ?? 0}</Text>
-            <Text style={styles.statLabel}>Points</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{Number(totalKg).toFixed(1)}</Text>
-            <Text style={styles.statLabel}>kg donated</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{familiesHelped}</Text>
-            <Text style={styles.statLabel}>Families (est.)</Text>
-          </View>
+          <StatCard value={String(points)} label="Points" accent />
+          <StatCard value={totalKg.toFixed(1)} label="kg donated" />
+          <StatCard value={String(familiesHelped)} label="Families (est.)" />
         </View>
 
-        <Pressable style={styles.primaryButton} onPress={() => router.push("/(app)/(tabs)/bins")}>
-          <Text style={styles.primaryButtonText}>Find Donation Bins</Text>
-        </Pressable>
+        {/* Large action buttons */}
+        <View style={styles.actionsBlock}>
+          <Button
+            label="Scan Bin QR Code"
+            size="lg"
+            variant="primary"
+            onPress={() => router.push("/(app)/(tabs)/scan")}
+          />
+          <Button
+            label="Find Donation Bins"
+            size="lg"
+            variant="secondary"
+            onPress={() => router.push("/(app)/(tabs)/bins")}
+          />
+          <Button
+            label="Request Pickup (Large Donations)"
+            size="lg"
+            variant="outline"
+            onPress={() => router.push("/(app)/pickups")}
+          />
+        </View>
 
-        <Pressable style={styles.secondaryButton} onPress={() => router.push("/(app)/(tabs)/scan")}>
-          <Text style={styles.secondaryButtonText}>Scan Bin QR Code</Text>
-        </Pressable>
+        {/* Recent donations */}
+        <Card>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Donations</Text>
+            <Pressable onPress={() => router.push("/(app)/(tabs)/profile")}>
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
+          </View>
 
-        <Pressable
-          style={[styles.secondaryButton, styles.thirdButton]}
-          onPress={() => router.push("/(app)/pickups")}
-        >
-          <Text style={styles.secondaryButtonText}>Request Pickup (Large Donations)</Text>
-        </Pressable>
-      </View>
+          {recentDonations.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyTitle}>No donations yet</Text>
+              <Text style={styles.emptySubtitle}>
+                Scan a Vastra bin QR code to record your first donation and start earning badges.
+              </Text>
+            </View>
+          ) : (
+            recentDonations.map((item) => (
+              <View key={item.id} style={styles.donationRow}>
+                <View style={styles.donationTop}>
+                  <Text style={styles.donationMain}>
+                    {item.items} {item.items === 1 ? "item" : "items"} —{" "}
+                    {Number(item.weight_kg).toFixed(2)} kg
+                  </Text>
+                  <Text style={styles.donationPts}>+{item.points_earned} pts</Text>
+                </View>
+                <Text style={styles.donationMeta}>
+                  {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
+                </Text>
+                <Text style={styles.donationDate}>{formatDonationTimestamp(item.created_at)}</Text>
+              </View>
+            ))
+          )}
+        </Card>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -52,94 +204,193 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
-    backgroundColor: "#f3faf7",
-    padding: 20,
+    backgroundColor: colors.background,
   },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 24,
+  content: {
+    padding: 16,
+    gap: 14,
+    paddingBottom: 28,
+  },
+  inlineError: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    shadowColor: "#0f1724",
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    gap: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  logo: {
-    fontSize: 40,
+  inlineErrorText: {
+    flex: 1,
+    color: colors.danger,
+    fontSize: 13,
+  },
+  inlineRetry: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  heroCard: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  greetingRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  greetingCopy: {
+    flex: 1,
+  },
+  greeting: {
+    fontSize: 24,
+    fontWeight: "800",
+    color: colors.white,
+  },
+  tagline: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.primaryMint,
+    marginTop: 2,
+  },
+  pointsPill: {
+    backgroundColor: colors.accent,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    alignItems: "center",
+    minWidth: 72,
+  },
+  pointsValue: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: colors.text,
+  },
+  pointsLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  badgeBlock: {
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.18)",
+  },
+  badgeHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
-  title: {
-    fontSize: 26,
+  badgeTitle: {
+    fontSize: 13,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.white,
+    flex: 1,
+    marginRight: 8,
   },
-  subtitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1e332b",
+  badgePct: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.accentBright,
+  },
+  progressTrack: {
+    height: 8,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: 8,
+    backgroundColor: colors.accent,
+    borderRadius: 4,
+  },
+  badgeHint: {
+    fontSize: 12,
+    color: colors.primaryMint,
     marginTop: 6,
   },
-  email: {
+  allUnlocked: {
     fontSize: 14,
-    color: "#556860",
-    marginTop: 2,
-    marginBottom: 20,
+    fontWeight: "700",
+    color: colors.accentBright,
   },
   statsRow: {
     flexDirection: "row",
-    width: "100%",
     gap: 10,
-    marginBottom: 20,
   },
-  statBox: {
-    flex: 1,
-    backgroundColor: "#f3faf7",
-    borderRadius: 12,
-    paddingVertical: 14,
+  actionsBlock: {
+    gap: 10,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  seeAll: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primary,
+  },
+  emptyBox: {
+    paddingVertical: 18,
     alignItems: "center",
   },
-  statValue: {
-    fontSize: 20,
+  emptyTitle: {
+    fontSize: 15,
     fontWeight: "700",
-    color: "#1f9d73",
+    color: colors.text,
   },
-  statLabel: {
-    fontSize: 11,
-    color: "#556860",
-    marginTop: 2,
+  emptySubtitle: {
+    fontSize: 13,
+    color: colors.textSecondary,
     textAlign: "center",
+    marginTop: 4,
+    lineHeight: 19,
   },
-  primaryButton: {
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  secondaryButton: {
-    width: "100%",
-    backgroundColor: "#eef6f2",
+  donationRow: {
+    backgroundColor: colors.background,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#cde0d8",
-    paddingVertical: 14,
-    borderRadius: 12,
+    borderColor: colors.border,
+    padding: 12,
+    marginBottom: 8,
+  },
+  donationTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
   },
-  secondaryButtonText: {
-    color: "#187a59",
-    fontSize: 16,
+  donationMain: {
+    fontSize: 14,
     fontWeight: "700",
+    color: colors.text,
   },
-  thirdButton: {
-    marginTop: 10,
+  donationPts: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.accentText,
+  },
+  donationMeta: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 3,
+  },
+  donationDate: {
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 2,
   },
 });

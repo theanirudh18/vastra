@@ -11,6 +11,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { StatCard } from "@/components/vastra/StatCard";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
@@ -41,7 +45,6 @@ export default function ProfileScreen() {
     },
   });
 
-  // Reuse cached bins list to display real bin codes/names in history rows when available.
   const binsQuery = useQuery({
     queryKey: ["bins"],
     queryFn: fetchBinsRequest,
@@ -104,7 +107,7 @@ export default function ProfileScreen() {
   if (meQuery.isLoading && !meQuery.data) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.mutedText}>Loading profile...</Text>
       </SafeAreaView>
     );
@@ -118,20 +121,17 @@ export default function ProfileScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.errorCard}>
+        <Card style={styles.errorCard}>
           <Text style={styles.errorTitle}>Couldn&apos;t load profile</Text>
           <Text style={styles.errorMessage}>{message}</Text>
-          <Pressable style={styles.primaryButton} onPress={() => void meQuery.refetch()}>
-            <Text style={styles.primaryButtonText}>Retry</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.logoutButton, loggingOut && styles.buttonDisabled]}
-            disabled={loggingOut}
+          <Button label="Retry" onPress={() => void meQuery.refetch()} />
+          <Button
+            label="Log Out"
+            variant="danger"
+            loading={loggingOut}
             onPress={() => void handleLogout()}
-          >
-            <Text style={styles.logoutText}>Log Out</Text>
-          </Pressable>
-        </View>
+          />
+        </Card>
       </SafeAreaView>
     );
   }
@@ -146,8 +146,8 @@ export default function ProfileScreen() {
           <RefreshControl
             refreshing={meQuery.isRefetching}
             onRefresh={() => void meQuery.refetch()}
-            tintColor="#1f9d73"
-            colors={["#1f9d73"]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -162,8 +162,7 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
-        {/* Profile header */}
-        <View style={styles.card}>
+        <Card>
           <View style={styles.headerRow}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{getInitials(profile?.name ?? "U")}</Text>
@@ -175,31 +174,26 @@ export default function ProfileScreen() {
           </View>
 
           <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{profile?.points ?? 0}</Text>
-              <Text style={styles.statLabel}>Points</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{totalKg.toFixed(2)}</Text>
-              <Text style={styles.statLabel}>kg donated</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{familiesHelped}</Text>
-              <Text style={styles.statLabel}>Families (est.)</Text>
-            </View>
+            <StatCard value={String(profile?.points ?? 0)} label="Points" accent />
+            <StatCard value={totalKg.toFixed(2)} label="kg donated" />
+            <StatCard value={String(familiesHelped)} label="Families (est.)" />
           </View>
 
-          <Pressable style={styles.editButton} onPress={() => router.push("/(app)/edit-profile")}>
-            <Text style={styles.editButtonText}>Edit Profile</Text>
-          </Pressable>
+          <View style={styles.profileActions}>
+            <Button
+              label="Edit Profile"
+              variant="outline"
+              onPress={() => router.push("/(app)/edit-profile")}
+            />
+            <Button
+              label="My Pickup Requests"
+              variant="secondary"
+              onPress={() => router.push("/(app)/pickups")}
+            />
+          </View>
+        </Card>
 
-          <Pressable style={styles.pickupsButton} onPress={() => router.push("/(app)/pickups")}>
-            <Text style={styles.editButtonText}>My Pickup Requests</Text>
-          </Pressable>
-        </View>
-
-        {/* Badges */}
-        <View style={styles.card}>
+        <Card>
           <Text style={styles.sectionTitle}>Badges</Text>
           {badges.length === 0 ? (
             <View style={styles.emptyBox}>
@@ -263,17 +257,16 @@ export default function ProfileScreen() {
               </View>
             </>
           )}
-        </View>
+        </Card>
 
-        {/* Donation history */}
-        <View style={styles.card}>
+        <Card>
           <Text style={styles.sectionTitle}>Donation History</Text>
 
           {history.length === 0 ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyTitle}>No donations yet</Text>
               <Text style={styles.emptySubtitle}>
-                Scan a ClothCycle bin QR code to record your first donation.
+                Scan a Vastra bin QR code to record your first donation.
               </Text>
             </View>
           ) : (
@@ -336,31 +329,24 @@ export default function ProfileScreen() {
               ))}
 
               {selectedMonth === "all" && totalCount > HISTORY_PREVIEW_LIMIT ? (
-                <Pressable
-                  style={styles.toggleButton}
+                <Button
+                  label={showAllHistory || !hasMore ? "Show Less" : "See More"}
+                  variant="outline"
                   onPress={() => setShowAllHistory((prev) => !prev)}
-                >
-                  <Text style={styles.toggleButtonText}>
-                    {showAllHistory || !hasMore ? "Show Less" : "See More"}
-                  </Text>
-                </Pressable>
+                  style={styles.toggleButton}
+                />
               ) : null}
             </>
           )}
-        </View>
+        </Card>
 
-        {/* Log Out (only on Profile) */}
-        <Pressable
-          style={[styles.logoutButton, loggingOut && styles.buttonDisabled]}
-          disabled={loggingOut}
+        <Button
+          label="Log Out"
+          variant="danger"
+          size="lg"
+          loading={loggingOut}
           onPress={() => void handleLogout()}
-        >
-          {loggingOut ? (
-            <ActivityIndicator color="#a52828" />
-          ) : (
-            <Text style={styles.logoutText}>Log Out</Text>
-          )}
-        </Pressable>
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -369,7 +355,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 16,
@@ -380,33 +366,28 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 24,
   },
   mutedText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
   errorCard: {
     width: "100%",
     maxWidth: 380,
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 24,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#dceae4",
     gap: 12,
   },
   errorTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   errorMessage: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
   },
@@ -415,29 +396,22 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#fdecec",
-    borderRadius: 12,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   inlineErrorText: {
     flex: 1,
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
   },
   inlineRetryText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
     fontWeight: "700",
-  },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#dceae4",
   },
   headerRow: {
     flexDirection: "row",
@@ -449,12 +423,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: "#1f9d73",
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
-    color: "#ffffff",
+    color: colors.white,
     fontSize: 20,
     fontWeight: "700",
   },
@@ -464,11 +438,11 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   email: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 2,
   },
   statsRow: {
@@ -476,54 +450,18 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 14,
   },
-  statBox: {
-    flex: 1,
-    backgroundColor: "#f3faf7",
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1f9d73",
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#556860",
-    marginTop: 2,
-    textAlign: "center",
-  },
-  editButton: {
-    borderWidth: 1,
-    borderColor: "#1f9d73",
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: "center",
-  },
-  editButtonText: {
-    color: "#1f9d73",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  pickupsButton: {
-    marginTop: 10,
-    backgroundColor: "#eef6f2",
-    borderWidth: 1,
-    borderColor: "#cde0d8",
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: "center",
+  profileActions: {
+    gap: 10,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     marginBottom: 12,
   },
   progressCard: {
-    backgroundColor: "#f3faf7",
-    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.md,
     padding: 12,
     marginBottom: 12,
   },
@@ -535,38 +473,38 @@ const styles = StyleSheet.create({
   progressTitle: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   progressPct: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#1f9d73",
+    color: colors.primary,
   },
   progressTrack: {
     height: 8,
-    backgroundColor: "#d3e5dd",
+    backgroundColor: "#C6DEC9",
     borderRadius: 4,
     overflow: "hidden",
   },
   progressFill: {
     height: 8,
-    backgroundColor: "#1f9d73",
+    backgroundColor: colors.accent,
     borderRadius: 4,
   },
   progressHint: {
     fontSize: 12,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 6,
   },
   allUnlockedText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#187a59",
+    color: colors.primary,
     marginBottom: 12,
   },
   noEarnedHint: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginBottom: 10,
     lineHeight: 19,
   },
@@ -577,19 +515,19 @@ const styles = StyleSheet.create({
   },
   badgeChip: {
     width: "48%",
-    borderRadius: 12,
+    borderRadius: radius.md,
     padding: 12,
     alignItems: "center",
     borderWidth: 1,
   },
   badgeChipEarned: {
-    backgroundColor: "#e8f7f1",
-    borderColor: "#1f9d73",
+    backgroundColor: colors.primarySoft,
+    borderColor: colors.primary,
   },
   badgeChipLocked: {
-    backgroundColor: "#f4f6f5",
-    borderColor: "#dce2df",
-    opacity: 0.75,
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    opacity: 0.78,
   },
   badgeIcon: {
     fontSize: 22,
@@ -601,14 +539,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   badgeNameEarned: {
-    color: "#11221b",
+    color: colors.text,
   },
   badgeNameLocked: {
-    color: "#556860",
+    color: colors.textSecondary,
   },
   badgeMinKg: {
     fontSize: 12,
-    color: "#6b7d75",
+    color: colors.textMuted,
     marginTop: 2,
   },
   filterRow: {
@@ -618,41 +556,41 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: "#eef6f2",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: "#d3e5dd",
+    borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: "#1f9d73",
-    borderColor: "#1f9d73",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   filterChipText: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#2b4339",
+    color: colors.text,
   },
   filterChipTextActive: {
-    color: "#ffffff",
+    color: colors.white,
   },
   monthGroup: {
     marginBottom: 12,
   },
   monthHeader: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
-    color: "#187a59",
+    color: colors.primary,
     marginBottom: 8,
     textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: 0.6,
   },
   historyItem: {
-    backgroundColor: "#fbfefd",
-    borderRadius: 12,
+    backgroundColor: colors.background,
+    borderRadius: radius.md,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#e6f0ec",
+    borderColor: colors.border,
   },
   historyTop: {
     flexDirection: "row",
@@ -663,35 +601,25 @@ const styles = StyleSheet.create({
   historyMain: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   historyPoints: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#1f9d73",
+    color: colors.accentText,
   },
   historyMeta: {
     fontSize: 13,
-    color: "#4a5d55",
+    color: colors.textSecondary,
     marginTop: 3,
   },
   historyDate: {
     fontSize: 12,
-    color: "#6b7d75",
+    color: colors.textMuted,
     marginTop: 2,
   },
   toggleButton: {
     marginTop: 4,
-    borderWidth: 1,
-    borderColor: "#1f9d73",
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  toggleButtonText: {
-    color: "#1f9d73",
-    fontSize: 14,
-    fontWeight: "700",
   },
   emptyBox: {
     paddingVertical: 20,
@@ -700,43 +628,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
     textAlign: "center",
-  },
-  primaryButton: {
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  logoutButton: {
-    width: "100%",
-    backgroundColor: "#fdecec",
-    borderWidth: 1,
-    borderColor: "#f5c2c2",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  logoutText: {
-    color: "#a52828",
-    fontSize: 16,
-    fontWeight: "700",
   },
 });

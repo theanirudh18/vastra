@@ -5,13 +5,15 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
 import type { PickupRequest, PickupStatus } from "@/schemas/api";
@@ -19,10 +21,10 @@ import { ApiError, cancelPickupRequest, fetchMyPickupsRequest } from "@/services
 import { getToken } from "@/services/token";
 
 const STATUS_STYLE: Record<PickupStatus, { bg: string; border: string; text: string }> = {
-  pending: { bg: "#fff8e6", border: "#f0dfa8", text: "#7a5b0f" },
-  scheduled: { bg: "#e8f3ff", border: "#b9d7fa", text: "#1a5699" },
-  completed: { bg: "#e8f7f1", border: "#bfe5d5", text: "#187a59" },
-  cancelled: { bg: "#f4f6f5", border: "#dce2df", text: "#556860" },
+  pending: { bg: colors.accentSoft, border: "#FCD34D", text: colors.accentText },
+  scheduled: { bg: colors.infoSoft, border: colors.infoBorder, text: colors.info },
+  completed: { bg: colors.primarySoft, border: "#C6DEC9", text: colors.primary },
+  cancelled: { bg: colors.surfaceMuted, border: colors.border, text: colors.textSecondary },
 };
 
 export default function PickupsListScreen() {
@@ -90,7 +92,7 @@ export default function PickupsListScreen() {
   if (pickupsQuery.isLoading && !pickupsQuery.data) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.mutedText}>Loading pickup requests...</Text>
       </SafeAreaView>
     );
@@ -104,13 +106,11 @@ export default function PickupsListScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.errorCard}>
+        <Card style={styles.errorCard}>
           <Text style={styles.errorTitle}>Couldn&apos;t load requests</Text>
           <Text style={styles.errorMessage}>{message}</Text>
-          <Pressable style={styles.primaryButton} onPress={() => void pickupsQuery.refetch()}>
-            <Text style={styles.primaryButtonText}>Retry</Text>
-          </Pressable>
-        </View>
+          <Button label="Retry" onPress={() => void pickupsQuery.refetch()} />
+        </Card>
       </SafeAreaView>
     );
   }
@@ -129,7 +129,7 @@ export default function PickupsListScreen() {
     const isCancelling = cancellingId === item.id;
 
     return (
-      <View style={styles.card}>
+      <Card style={styles.itemCard}>
         <View style={styles.cardTop}>
           <Text style={styles.kgText}>{Number(item.estimated_kg).toFixed(2)} kg</Text>
           <View
@@ -150,19 +150,15 @@ export default function PickupsListScreen() {
         {item.notes ? <Text style={styles.notes}>Notes: {item.notes}</Text> : null}
 
         {canCancel ? (
-          <Pressable
-            style={[styles.cancelButton, isCancelling && styles.buttonDisabled]}
-            disabled={isCancelling}
+          <Button
+            label="Cancel Request"
+            variant="danger"
+            loading={isCancelling}
             onPress={() => confirmCancel(item)}
-          >
-            {isCancelling ? (
-              <ActivityIndicator size="small" color="#a52828" />
-            ) : (
-              <Text style={styles.cancelButtonText}>Cancel Request</Text>
-            )}
-          </Pressable>
+            style={styles.cancelButton}
+          />
         ) : null}
-      </View>
+      </Card>
     );
   }
 
@@ -177,8 +173,8 @@ export default function PickupsListScreen() {
           <RefreshControl
             refreshing={pickupsQuery.isRefetching}
             onRefresh={() => void pickupsQuery.refetch()}
-            tintColor="#1f9d73"
-            colors={["#1f9d73"]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
         ListHeaderComponent={
@@ -194,15 +190,12 @@ export default function PickupsListScreen() {
               </View>
             ) : null}
 
-            <Pressable
-              style={[styles.primaryButton, atLimit && styles.buttonDisabled]}
+            <Button
+              label={atLimit ? `Open limit reached (${maxOpen}/${maxOpen})` : "New Pickup Request"}
+              size="lg"
               disabled={atLimit}
               onPress={() => router.push("/(app)/pickups/new")}
-            >
-              <Text style={styles.primaryButtonText}>
-                {atLimit ? `Open limit reached (${maxOpen}/${maxOpen})` : "New Pickup Request"}
-              </Text>
-            </Pressable>
+            />
           </View>
         }
         ListEmptyComponent={
@@ -221,19 +214,19 @@ export default function PickupsListScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 24,
   },
   mutedText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
   listContent: {
     padding: 16,
@@ -245,49 +238,39 @@ const styles = StyleSheet.create({
   },
   infoNote: {
     fontSize: 13,
-    color: "#4a5d55",
+    color: colors.textSecondary,
     lineHeight: 19,
   },
   errorCard: {
     width: "100%",
     maxWidth: 380,
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 24,
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#dceae4",
     gap: 10,
   },
   errorTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   errorMessage: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
   },
   errorBox: {
-    backgroundColor: "#fdecec",
-    borderRadius: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.sm,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
   },
   errorBoxText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
   },
-  card: {
-    backgroundColor: "#ffffff",
-    borderRadius: 14,
-    padding: 16,
+  itemCard: {
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#dceae4",
   },
   cardTop: {
     flexDirection: "row",
@@ -298,12 +281,12 @@ const styles = StyleSheet.create({
   kgText: {
     fontSize: 17,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   statusPill: {
     paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: radius.pill,
     borderWidth: 1,
   },
   statusText: {
@@ -312,48 +295,22 @@ const styles = StyleSheet.create({
   },
   address: {
     fontSize: 14,
-    color: "#1e332b",
+    color: colors.text,
     lineHeight: 20,
   },
   meta: {
     fontSize: 12,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 6,
   },
   notes: {
     fontSize: 12,
-    color: "#4a5d55",
+    color: colors.textMuted,
     marginTop: 4,
     fontStyle: "italic",
   },
   cancelButton: {
     marginTop: 12,
-    backgroundColor: "#fdecec",
-    borderWidth: 1,
-    borderColor: "#f5c2c2",
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  cancelButtonText: {
-    color: "#a52828",
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  primaryButton: {
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  buttonDisabled: {
-    opacity: 0.55,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "700",
   },
   emptyBox: {
     paddingVertical: 32,
@@ -362,11 +319,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
     textAlign: "center",
   },

@@ -13,6 +13,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { StatCard } from "@/components/vastra/StatCard";
+import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
 import type { ScanResponse } from "@/schemas/api";
@@ -105,7 +109,7 @@ export default function DonateScreen() {
   if (loadingBin) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Verifying bin...</Text>
       </SafeAreaView>
     );
@@ -115,23 +119,21 @@ export default function DonateScreen() {
     const message = !binCode
       ? "Missing bin code."
       : binQueryError instanceof ApiError && binQueryError.status === 404
-        ? `No ClothCycle bin matches code "${binCode}".`
+        ? `No Vastra bin matches code "${binCode}".`
         : binQueryError instanceof Error
           ? binQueryError.message
           : "Can't reach server. Check your Wi-Fi connection and try again.";
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.card}>
+        <Card style={styles.centeredCard}>
           <Text style={styles.errorTitle}>Bin verification failed</Text>
           <Text style={styles.subtitleCenter}>{message}</Text>
-          <Pressable style={styles.primaryButton} onPress={() => void refetchBin()}>
-            <Text style={styles.primaryButtonText}>Retry</Text>
+          <Button label="Retry" onPress={() => void refetchBin()} />
+          <Pressable style={styles.secondaryLink} onPress={() => router.back()}>
+            <Text style={styles.secondaryLinkText}>Back to Scanner</Text>
           </Pressable>
-          <Pressable style={styles.secondaryButton} onPress={() => router.back()}>
-            <Text style={styles.secondaryButtonText}>Back to Scanner</Text>
-          </Pressable>
-        </View>
+        </Card>
       </SafeAreaView>
     );
   }
@@ -139,7 +141,7 @@ export default function DonateScreen() {
   if (result) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.card}>
+        <Card style={styles.centeredCard}>
           <Text style={styles.successIcon}>✅</Text>
           <Text style={styles.titleCenter}>Donation recorded!</Text>
           <Text style={styles.subtitleCenter}>
@@ -147,14 +149,8 @@ export default function DonateScreen() {
           </Text>
 
           <View style={styles.statsRow}>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>+{result.awardedPoints}</Text>
-              <Text style={styles.statLabel}>Points earned</Text>
-            </View>
-            <View style={styles.statBox}>
-              <Text style={styles.statValue}>{Number(result.totalKg).toFixed(2)}</Text>
-              <Text style={styles.statLabel}>Total kg</Text>
-            </View>
+            <StatCard value={`+${result.awardedPoints}`} label="Points earned" accent />
+            <StatCard value={Number(result.totalKg).toFixed(2)} label="Total kg" />
           </View>
 
           {result.newBadges.length > 0 ? (
@@ -168,13 +164,11 @@ export default function DonateScreen() {
             </View>
           ) : null}
 
-          <Pressable style={styles.primaryButton} onPress={() => router.replace("/(app)/(tabs)")}>
-            <Text style={styles.primaryButtonText}>Back to Home</Text>
+          <Button label="Back to Home" size="lg" onPress={() => router.replace("/(app)/(tabs)")} />
+          <Pressable style={styles.secondaryLink} onPress={() => router.back()}>
+            <Text style={styles.secondaryLinkText}>Scan Another Bin</Text>
           </Pressable>
-          <Pressable style={styles.secondaryButton} onPress={() => router.back()}>
-            <Text style={styles.secondaryButtonText}>Scan Another Bin</Text>
-          </Pressable>
-        </View>
+        </Card>
       </SafeAreaView>
     );
   }
@@ -186,7 +180,7 @@ export default function DonateScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.card}>
+          <Card>
             <Text style={styles.codeBadge}>{bin.bin_code}</Text>
             <Text style={styles.title}>{bin.name}</Text>
             <Text style={styles.address}>{bin.address}</Text>
@@ -206,7 +200,7 @@ export default function DonateScreen() {
               onChangeText={setItemsInput}
               keyboardType="number-pad"
               placeholder="1"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               editable={!scanMutation.isPending}
             />
 
@@ -219,22 +213,18 @@ export default function DonateScreen() {
               onChangeText={setKgInput}
               keyboardType="decimal-pad"
               placeholder="1.0"
-              placeholderTextColor="#8ea098"
+              placeholderTextColor={colors.textMuted}
               editable={!scanMutation.isPending}
             />
 
-            <Pressable
-              style={[styles.primaryButton, scanMutation.isPending && styles.buttonDisabled]}
-              disabled={scanMutation.isPending}
+            <Button
+              label="Submit Donation"
+              size="lg"
+              loading={scanMutation.isPending}
               onPress={handleSubmit}
-            >
-              {scanMutation.isPending ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text style={styles.primaryButtonText}>Submit Donation</Text>
-              )}
-            </Pressable>
-          </View>
+              style={styles.submitButton}
+            />
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -244,7 +234,7 @@ export default function DonateScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   flex: {
     flex: 1,
@@ -256,54 +246,50 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 20,
+  },
+  centeredCard: {
+    width: "100%",
+    maxWidth: 400,
   },
   loadingText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
-  },
-  card: {
-    width: "100%",
-    backgroundColor: "#ffffff",
-    borderRadius: 18,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: "#dceae4",
+    color: colors.textSecondary,
   },
   codeBadge: {
     alignSelf: "flex-start",
-    backgroundColor: "#e6f5ee",
-    color: "#187a59",
+    backgroundColor: colors.primarySoft,
+    color: colors.primary,
     fontSize: 12,
     fontWeight: "700",
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: radius.pill,
     marginBottom: 10,
   },
   title: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   titleCenter: {
     fontSize: 22,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     textAlign: "center",
   },
   address: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
     marginBottom: 18,
     lineHeight: 20,
   },
   subtitleCenter: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     marginTop: 6,
     marginBottom: 18,
@@ -312,64 +298,49 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     textAlign: "center",
   },
   errorBox: {
-    backgroundColor: "#fdecec",
-    borderRadius: 10,
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radius.sm,
     padding: 12,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#f5c2c2",
+    borderColor: colors.dangerBorder,
   },
   errorText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 14,
     lineHeight: 20,
   },
   label: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1e332b",
+    color: colors.text,
     marginBottom: 6,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#cde0d8",
-    borderRadius: 12,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: "#11221b",
-    backgroundColor: "#fbfefd",
+    color: colors.text,
+    backgroundColor: colors.background,
     marginBottom: 14,
   },
-  primaryButton: {
+  submitButton: {
     marginTop: 6,
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 50,
   },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  primaryButtonText: {
-    color: "#ffffff",
-    fontSize: 16,
-    fontWeight: "700",
-  },
-  secondaryButton: {
-    marginTop: 12,
-    paddingVertical: 10,
+  secondaryLink: {
+    marginTop: 14,
+    paddingVertical: 8,
     alignItems: "center",
   },
-  secondaryButtonText: {
-    color: "#4a5d55",
+  secondaryLinkText: {
+    color: colors.textSecondary,
     fontSize: 14,
     fontWeight: "600",
   },
@@ -383,40 +354,23 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 16,
   },
-  statBox: {
-    flex: 1,
-    backgroundColor: "#f3faf7",
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1f9d73",
-  },
-  statLabel: {
-    fontSize: 12,
-    color: "#556860",
-    marginTop: 2,
-  },
   badgesBox: {
-    backgroundColor: "#fff8e6",
+    backgroundColor: colors.accentSoft,
     borderWidth: 1,
-    borderColor: "#f0dfa8",
-    borderRadius: 12,
+    borderColor: "#FCD34D",
+    borderRadius: radius.md,
     padding: 12,
     marginBottom: 16,
   },
   badgesTitle: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#6b5416",
+    color: colors.accentText,
     marginBottom: 6,
   },
   badgeItem: {
     fontSize: 14,
-    color: "#4f3f12",
+    color: colors.text,
     marginTop: 2,
   },
 });

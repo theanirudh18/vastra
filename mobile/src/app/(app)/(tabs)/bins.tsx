@@ -15,6 +15,9 @@ import {
 } from "react-native";
 import MapView, { Callout, Marker, type Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Button } from "@/components/vastra/Button";
+import { Card } from "@/components/vastra/Card";
+import { colors, radius } from "@/constants/vastraTheme";
 import { fetchBinsRequest } from "@/services/api";
 import type { Bin, BinType } from "@/types/bin";
 import { distanceKm, formatDistance, type Coordinates } from "@/utils/geo";
@@ -198,7 +201,7 @@ export default function BinsScreen() {
   if (loading && bins.length === 0) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color="#1f9d73" />
+        <ActivityIndicator size="large" color={colors.primary} />
         <Text style={styles.loadingText}>Loading donation bins...</Text>
       </SafeAreaView>
     );
@@ -207,13 +210,11 @@ export default function BinsScreen() {
   if (error && bins.length === 0) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <View style={styles.errorCard}>
+        <Card style={styles.errorCard}>
           <Text style={styles.errorTitle}>Couldn&apos;t load bins</Text>
           <Text style={styles.errorMessage}>{error}</Text>
-          <Pressable style={styles.retryButton} onPress={() => void loadBins()}>
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </Pressable>
-        </View>
+          <Button label="Retry" onPress={() => void loadBins()} />
+        </Card>
       </SafeAreaView>
     );
   }
@@ -232,7 +233,7 @@ export default function BinsScreen() {
             <Marker
               key={bin.id}
               coordinate={{ latitude: bin.latitude, longitude: bin.longitude }}
-              pinColor="#1f9d73"
+              pinColor={colors.primary}
             >
               <Callout onPress={() => openBinDetails(bin.bin_code)}>
                 <View style={styles.callout}>
@@ -251,7 +252,7 @@ export default function BinsScreen() {
           onPress={() => void handleMyLocation()}
         >
           {locating ? (
-            <ActivityIndicator size="small" color="#1f9d73" />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
             <Text style={styles.locationButtonText}>📍 My Location</Text>
           )}
@@ -305,8 +306,8 @@ export default function BinsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadBins()}
-            tintColor="#1f9d73"
-            colors={["#1f9d73"]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
         ListHeaderComponent={
@@ -328,64 +329,44 @@ export default function BinsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
   },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#f3faf7",
+    backgroundColor: colors.background,
     padding: 24,
   },
   loadingText: {
     marginTop: 12,
     fontSize: 15,
-    color: "#4a5d55",
+    color: colors.textSecondary,
   },
   errorCard: {
     width: "100%",
     maxWidth: 380,
-    backgroundColor: "#ffffff",
-    borderRadius: 16,
-    padding: 24,
     alignItems: "center",
-    shadowColor: "#0f1724",
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
   },
   errorTitle: {
     fontSize: 19,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
     marginBottom: 8,
   },
   errorMessage: {
     fontSize: 14,
-    color: "#556860",
+    color: colors.textSecondary,
     textAlign: "center",
     lineHeight: 20,
     marginBottom: 18,
-  },
-  retryButton: {
-    width: "100%",
-    backgroundColor: "#1f9d73",
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  retryButtonText: {
-    color: "#ffffff",
-    fontSize: 15,
-    fontWeight: "700",
   },
   mapWrapper: {
     height: "44%",
     minHeight: 220,
     width: "100%",
     position: "relative",
-    backgroundColor: "#e2eee8",
+    backgroundColor: colors.surfaceMuted,
   },
   map: {
     flex: 1,
@@ -394,12 +375,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 12,
     bottom: 12,
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: "#cde0d8",
+    borderColor: colors.borderStrong,
     minWidth: 112,
     alignItems: "center",
     ...Platform.select({
@@ -416,7 +397,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   locationButtonText: {
-    color: "#11221b",
+    color: colors.text,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -427,28 +408,28 @@ const styles = StyleSheet.create({
   calloutTitle: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   calloutAddress: {
     fontSize: 12,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 2,
   },
   calloutAction: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#1f9d73",
+    fontWeight: "700",
+    color: colors.primary,
     marginTop: 4,
   },
   noticeBar: {
-    backgroundColor: "#fff8e6",
+    backgroundColor: colors.accentSoft,
     borderBottomWidth: 1,
-    borderBottomColor: "#f0dfa8",
+    borderBottomColor: "#FCD34D",
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   noticeText: {
-    color: "#6b5416",
+    color: colors.accentText,
     fontSize: 13,
   },
   inlineErrorBar: {
@@ -456,26 +437,26 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#fdecec",
+    backgroundColor: colors.dangerSoft,
     borderBottomWidth: 1,
-    borderBottomColor: "#f5c2c2",
+    borderBottomColor: colors.dangerBorder,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
   inlineErrorText: {
     flex: 1,
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
   },
   inlineRetryText: {
-    color: "#a52828",
+    color: colors.danger,
     fontSize: 13,
     fontWeight: "700",
   },
   filterContainer: {
-    backgroundColor: "#ffffff",
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: "#dceae4",
+    borderBottomColor: colors.border,
   },
   filterRow: {
     paddingHorizontal: 14,
@@ -485,22 +466,22 @@ const styles = StyleSheet.create({
   filterChip: {
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 18,
-    backgroundColor: "#eef6f2",
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: "#d3e5dd",
+    borderColor: colors.border,
   },
   filterChipActive: {
-    backgroundColor: "#1f9d73",
-    borderColor: "#1f9d73",
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   filterChipText: {
-    color: "#2b4339",
+    color: colors.text,
     fontSize: 13,
     fontWeight: "600",
   },
   filterChipTextActive: {
-    color: "#ffffff",
+    color: colors.white,
   },
   listContent: {
     padding: 14,
@@ -509,16 +490,16 @@ const styles = StyleSheet.create({
   countText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "#556860",
+    color: colors.textSecondary,
     marginBottom: 8,
   },
   binCard: {
-    backgroundColor: "#ffffff",
-    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#dceae4",
+    borderColor: colors.border,
   },
   binCardPressed: {
     opacity: 0.85,
@@ -533,22 +514,22 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 16,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   typePill: {
-    backgroundColor: "#e6f5ee",
+    backgroundColor: colors.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: radius.pill,
   },
   typePillText: {
-    color: "#187a59",
+    color: colors.primary,
     fontSize: 12,
     fontWeight: "700",
   },
   binAddress: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
   },
   binMetaRow: {
@@ -559,12 +540,12 @@ const styles = StyleSheet.create({
   },
   binMeta: {
     fontSize: 12,
-    color: "#4a5d55",
+    color: colors.textSecondary,
     fontWeight: "600",
   },
   binDistance: {
     fontSize: 12,
-    color: "#1f9d73",
+    color: colors.primary,
     fontWeight: "700",
   },
   emptyBox: {
@@ -574,11 +555,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: "#11221b",
+    color: colors.text,
   },
   emptySubtitle: {
     fontSize: 13,
-    color: "#556860",
+    color: colors.textSecondary,
     marginTop: 4,
   },
 });

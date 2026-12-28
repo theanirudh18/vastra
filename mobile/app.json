@@ -1,37 +1,35 @@
 {
   "expo": {
-    "name": "ClothCycle",
-    "slug": "clothcycle",
+    "name": "Vastra",
+    "slug": "vastra",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "clothcycle",
+    "icon": "./assets/icon-v2.png",
+    "scheme": "vastra",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/icon-v2.png"
     },
     "android": {
-      "package": "com.clothcycle.mobile",
+      "package": "com.vastra.mobile",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#14532D",
+        "foregroundImage": "./assets/adaptive-icon-padded.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/icon-v2.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#14532D",
+          "image": "./assets/icon-v2.png",
+          "imageWidth": 140
         }
       ],
       "expo-secure-store"

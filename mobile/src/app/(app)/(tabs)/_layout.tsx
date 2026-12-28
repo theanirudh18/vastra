@@ -1,27 +1,31 @@
 import { Tabs } from "expo-router";
 import { Text } from "react-native";
+import { colors } from "@/constants/vastraTheme";
 
 export default function AppTabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: "#1f9d73",
-        tabBarInactiveTintColor: "#6b7d75",
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: { fontWeight: "700", fontSize: 11 },
         tabBarStyle: {
-          backgroundColor: "#ffffff",
-          borderTopColor: "#dceae4",
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
         },
-        headerStyle: { backgroundColor: "#ffffff" },
-        headerTintColor: "#11221b",
-        headerTitleStyle: { fontWeight: "700" },
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.text,
+        headerTitleStyle: { fontWeight: "700", color: colors.text },
+        headerShadowVisible: false,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: "Home",
+          headerTitle: "Vastra",
           tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.6 }}>🏠</Text>
+            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>🏠</Text>
           ),
         }}
       />
@@ -30,7 +34,7 @@ export default function AppTabsLayout() {
         options={{
           title: "Bins",
           tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.6 }}>🗺️</Text>
+            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>🗺️</Text>
           ),
         }}
       />
@@ -39,7 +43,7 @@ export default function AppTabsLayout() {
         options={{
           title: "Scan",
           tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.6 }}>📷</Text>
+            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>📷</Text>
           ),
         }}
       />
@@ -48,7 +52,7 @@ export default function AppTabsLayout() {
         options={{
           title: "Impact",
           tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.6 }}>🏆</Text>
+            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>🏆</Text>
           ),
         }}
       />
@@ -57,7 +61,7 @@ export default function AppTabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.6 }}>👤</Text>
+            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>👤</Text>
           ),
         }}
       />
