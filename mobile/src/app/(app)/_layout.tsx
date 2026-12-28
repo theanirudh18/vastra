@@ -51,6 +51,13 @@ export default function AppLayout() {
           headerBackTitle: "Pickups",
         }}
       />
+      <Stack.Screen
+        name="clothing-guide"
+        options={{
+          ...headerOptions,
+          title: "Clothing Guide",
+        }}
+      />
     </Stack>
   );
 }

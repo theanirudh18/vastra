@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,19 +6,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { MonthlyGoalCard } from "@/components/vastra/MonthlyGoalCard";
 import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
 import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
+import { getMonthlyGoalKg, setMonthlyGoalKg } from "@/services/preferences";
 import { getToken } from "@/services/token";
 import { formatKg, getNextBadgeProgress } from "@/utils/badges";
 import { formatDonationTimestamp, sortDonationsNewestFirst } from "@/utils/history";
+import { DEFAULT_MONTHLY_GOAL_KG, getCurrentMonthDonatedKg } from "@/utils/monthlyGoal";
 
 export default function HomeScreen() {
   const { user, totalKg: ctxTotalKg, familiesHelped: ctxFamilies, logout, updateUser } = useAuth();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -56,11 +60,35 @@ export default function HomeScreen() {
   }, [binsQuery.data]);
 
   const profile = meQuery.data?.profile ?? user;
+  const userId = profile?.id ?? null;
+
+  const monthlyGoalQuery = useQuery({
+    queryKey: ["monthlyGoal", userId],
+    queryFn: () => getMonthlyGoalKg(userId!),
+    enabled: userId !== null,
+    staleTime: Infinity,
+  });
+
   const points = profile?.points ?? 0;
   const totalKg = meQuery.data ? Number(meQuery.data.totalKg) : Number(ctxTotalKg);
   const familiesHelped = meQuery.data?.familiesHelped ?? ctxFamilies;
   const badges = useMemo(() => meQuery.data?.badges ?? [], [meQuery.data?.badges]);
   const badgeProgress = useMemo(() => getNextBadgeProgress(badges, totalKg), [badges, totalKg]);
+
+  const currentMonthKg = useMemo(
+    () => getCurrentMonthDonatedKg(meQuery.data?.history ?? []),
+    [meQuery.data?.history]
+  );
+
+  const monthlyGoalKg = monthlyGoalQuery.data ?? DEFAULT_MONTHLY_GOAL_KG;
+
+  async function handleSaveMonthlyGoal(kg: number): Promise<void> {
+    if (userId === null) {
+      throw new Error("No active user");
+    }
+    await setMonthlyGoalKg(userId, kg);
+    queryClient.setQueryData(["monthlyGoal", userId], kg);
+  }
 
   const recentDonations = useMemo(
     () => sortDonationsNewestFirst(meQuery.data?.history ?? []).slice(0, 3),
@@ -165,6 +193,13 @@ export default function HomeScreen() {
           <StatCard value={String(familiesHelped)} label="Families (est.)" />
         </View>
 
+        {/* Monthly goal progress ring */}
+        <MonthlyGoalCard
+          donatedKg={currentMonthKg}
+          goalKg={monthlyGoalKg}
+          onSaveGoal={handleSaveMonthlyGoal}
+        />
+
         {/* Large action buttons */}
         <View style={styles.actionsBlock}>
           <Button
@@ -188,6 +223,21 @@ export default function HomeScreen() {
             variant="outline"
             onPress={() => router.push("/(app)/pickups")}
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open clothing donation guide"
+            style={({ pressed }) => [styles.guideLinkCard, pressed && styles.guideLinkPressed]}
+            onPress={() => router.push("/(app)/clothing-guide")}
+          >
+            <View style={styles.guideIconWrap}>
+              <AppIcon name="guide" size={20} color={colors.primary} />
+            </View>
+            <View style={styles.guideCopy}>
+              <Text style={styles.guideTitle}>Clothing Guide</Text>
+              <Text style={styles.guideSubtitle}>Accepted items & how to prepare</Text>
+            </View>
+            <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+          </Pressable>
         </View>
 
         {/* Recent donations */}
@@ -367,6 +417,41 @@ const styles = StyleSheet.create({
   },
   actionsBlock: {
     gap: 10,
+  },
+  guideLinkCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  guideLinkPressed: {
+    opacity: 0.85,
+  },
+  guideIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guideCopy: {
+    flex: 1,
+  },
+  guideTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  guideSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 1,
   },
   sectionHeader: {
     flexDirection: "row",
