@@ -7,6 +7,17 @@ export interface NextBadgeProgress {
   earnedCount: number;
 }
 
+export function formatKg(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return Number(safe.toFixed(2)).toString();
+}
+
+export function getBadgeRemainingKg(minKg: number, totalKg: number): number {
+  const safeTotal = Math.max(0, Number.isFinite(totalKg) ? totalKg : 0);
+  const safeMin = Math.max(0, Number.isFinite(minKg) ? minKg : 0);
+  return Math.max(0, Number((safeMin - safeTotal).toFixed(2)));
+}
+
 export function getNextBadgeProgress(badges: readonly Badge[], totalKg: number): NextBadgeProgress {
   const sorted = [...badges].sort((a, b) => a.min_kg - b.min_kg);
   const earnedCount = sorted.filter((b) => b.earned).length;
@@ -25,7 +36,7 @@ export function getNextBadgeProgress(badges: readonly Badge[], totalKg: number):
   const target = nextBadge.min_kg;
   const progressPercent =
     target > 0 ? Math.min(100, Math.max(0, Math.round((safeKg / target) * 100))) : 100;
-  const remainingKg = Math.max(0, Number((target - safeKg).toFixed(2)));
+  const remainingKg = getBadgeRemainingKg(target, safeKg);
 
   return {
     nextBadge,

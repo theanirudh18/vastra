@@ -1,24 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
-import { getInitials, getNextBadgeProgress } from "@/utils/badges";
+import { formatKg, getBadgeRemainingKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
 import {
   HISTORY_PREVIEW_LIMIT,
   filterAndGroupDonations,
@@ -106,9 +101,13 @@ export default function ProfileScreen() {
 
   if (meQuery.isLoading && !meQuery.data) {
     return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.mutedText}>Loading profile...</Text>
+      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <SkeletonCard lines={2} />
+          <SkeletonStatRow />
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={3} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -121,17 +120,23 @@ export default function ProfileScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Couldn&apos;t load profile</Text>
-          <Text style={styles.errorMessage}>{message}</Text>
-          <Button label="Retry" onPress={() => void meQuery.refetch()} />
-          <Button
-            label="Log Out"
-            variant="danger"
-            loading={loggingOut}
-            onPress={() => void handleLogout()}
-          />
-        </Card>
+        <StateCard
+          icon="wifiOff"
+          tone="error"
+          title="Couldn't load profile"
+          message={message}
+          actionLabel="Retry"
+          onAction={() => void meQuery.refetch()}
+          secondaryAction={
+            <Button
+              label="Log Out"
+              variant="danger"
+              loading={loggingOut}
+              onPress={() => void handleLogout()}
+              style={styles.mt10}
+            />
+          }
+        />
       </SafeAreaView>
     );
   }
@@ -196,20 +201,25 @@ export default function ProfileScreen() {
         <Card>
           <Text style={styles.sectionTitle}>Badges</Text>
           {badges.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No badges available</Text>
-              <Text style={styles.emptySubtitle}>
-                Badges will appear here once configured on the server.
-              </Text>
-            </View>
+            <StateCard
+              bare
+              icon="award"
+              title="No badges available"
+              message="Badges will appear here once configured on the server."
+            />
           ) : (
             <>
               {badgeProgress.nextBadge ? (
                 <View style={styles.progressCard}>
                   <View style={styles.progressHeader}>
-                    <Text style={styles.progressTitle}>
-                      Next: {badgeProgress.nextBadge.icon} {badgeProgress.nextBadge.name}
-                    </Text>
+                    <View style={styles.progressTitleRow}>
+                      <AppIcon
+                        name={getBadgeIconName(badgeProgress.nextBadge.key)}
+                        size={16}
+                        color={colors.primary}
+                      />
+                      <Text style={styles.progressTitle}>Next: {badgeProgress.nextBadge.name}</Text>
+                    </View>
                     <Text style={styles.progressPct}>{badgeProgress.progressPercent}%</Text>
                   </View>
                   <View style={styles.progressTrack}>
@@ -218,7 +228,7 @@ export default function ProfileScreen() {
                     />
                   </View>
                   <Text style={styles.progressHint}>
-                    {badgeProgress.remainingKg.toFixed(2)} kg to go ({badgeProgress.earnedCount}/
+                    {formatKg(badgeProgress.remainingKg)} kg to go ({badgeProgress.earnedCount}/
                     {badges.length} unlocked)
                   </Text>
                 </View>
@@ -228,32 +238,52 @@ export default function ProfileScreen() {
 
               {badgeProgress.earnedCount === 0 ? (
                 <Text style={styles.noEarnedHint}>
-                  No badges earned yet — donate at least {badges[0]?.min_kg ?? 1} kg to unlock your
-                  first badge.
+                  No badges earned yet — donate at least {formatKg(badges[0]?.min_kg ?? 1)} kg to
+                  unlock your first badge.
                 </Text>
               ) : null}
 
               <View style={styles.badgesGrid}>
-                {badges.map((badge) => (
-                  <View
-                    key={badge.key}
-                    style={[
-                      styles.badgeChip,
-                      badge.earned ? styles.badgeChipEarned : styles.badgeChipLocked,
-                    ]}
-                  >
-                    <Text style={styles.badgeIcon}>{badge.earned ? badge.icon : "🔒"}</Text>
-                    <Text
+                {badges.map((badge) => {
+                  const neededKg = getBadgeRemainingKg(badge.min_kg, totalKg);
+                  return (
+                    <View
+                      key={badge.key}
                       style={[
-                        styles.badgeName,
-                        badge.earned ? styles.badgeNameEarned : styles.badgeNameLocked,
+                        styles.badgeChip,
+                        badge.earned ? styles.badgeChipEarned : styles.badgeChipLocked,
                       ]}
                     >
-                      {badge.name}
-                    </Text>
-                    <Text style={styles.badgeMinKg}>{badge.min_kg} kg</Text>
-                  </View>
-                ))}
+                      <View
+                        style={[
+                          styles.badgeIconCircle,
+                          badge.earned ? styles.badgeIconEarned : styles.badgeIconLocked,
+                        ]}
+                      >
+                        <AppIcon
+                          name={badge.earned ? getBadgeIconName(badge.key) : "lock"}
+                          size={20}
+                          color={badge.earned ? colors.primary : colors.textMuted}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.badgeName,
+                          badge.earned ? styles.badgeNameEarned : styles.badgeNameLocked,
+                        ]}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {badge.name}
+                      </Text>
+                      <Text style={styles.badgeMinKg}>
+                        {badge.earned
+                          ? `${formatKg(badge.min_kg)} kg`
+                          : `${formatKg(neededKg)} kg to go`}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             </>
           )}
@@ -263,12 +293,15 @@ export default function ProfileScreen() {
           <Text style={styles.sectionTitle}>Donation History</Text>
 
           {history.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No donations yet</Text>
-              <Text style={styles.emptySubtitle}>
-                Scan a Vastra bin QR code to record your first donation.
-              </Text>
-            </View>
+            <StateCard
+              bare
+              icon="inbox"
+              title="No donations yet"
+              message="Scan a Vastra bin QR code to record your first donation."
+              actionLabel="Scan Bin QR Code"
+              actionIcon="scan"
+              onAction={() => router.push("/(app)/(tabs)/scan")}
+            />
           ) : (
             <>
               <ScrollView
@@ -529,9 +562,29 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     opacity: 0.78,
   },
-  badgeIcon: {
-    fontSize: 22,
-    marginBottom: 4,
+  mt10: {
+    marginTop: 10,
+  },
+  progressTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  badgeIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  badgeIconEarned: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: "#C6DEC9",
+  },
+  badgeIconLocked: {
+    backgroundColor: "#E8E2D5",
   },
   badgeName: {
     fontSize: 14,

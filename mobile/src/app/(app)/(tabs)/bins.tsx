@@ -15,8 +15,9 @@ import {
 } from "react-native";
 import MapView, { Callout, Marker, type Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "@/components/vastra/Button";
-import { Card } from "@/components/vastra/Card";
+import { AppIcon } from "@/components/vastra/AppIcon";
+import { SkeletonCard } from "@/components/vastra/Skeleton";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { fetchBinsRequest } from "@/services/api";
 import type { Bin, BinType } from "@/types/bin";
@@ -200,9 +201,12 @@ export default function BinsScreen() {
 
   if (loading && bins.length === 0) {
     return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading donation bins...</Text>
+      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <View style={styles.skeletonWrap}>
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={2} />
+        </View>
       </SafeAreaView>
     );
   }
@@ -210,11 +214,14 @@ export default function BinsScreen() {
   if (error && bins.length === 0) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Couldn&apos;t load bins</Text>
-          <Text style={styles.errorMessage}>{error}</Text>
-          <Button label="Retry" onPress={() => void loadBins()} />
-        </Card>
+        <StateCard
+          icon="wifiOff"
+          tone="error"
+          title="Couldn't load bins"
+          message={error}
+          actionLabel="Retry"
+          onAction={() => void loadBins()}
+        />
       </SafeAreaView>
     );
   }
@@ -247,6 +254,8 @@ export default function BinsScreen() {
         </MapView>
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Center map on my location"
           style={[styles.locationButton, locating && styles.buttonDisabled]}
           disabled={locating}
           onPress={() => void handleMyLocation()}
@@ -254,7 +263,10 @@ export default function BinsScreen() {
           {locating ? (
             <ActivityIndicator size="small" color={colors.primary} />
           ) : (
-            <Text style={styles.locationButtonText}>📍 My Location</Text>
+            <View style={styles.locationBtnContent}>
+              <AppIcon name="myLocation" size={16} color={colors.primary} />
+              <Text style={styles.locationButtonText}>My Location</Text>
+            </View>
           )}
         </Pressable>
       </View>
@@ -317,8 +329,15 @@ export default function BinsScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No bins match this filter</Text>
-            <Text style={styles.emptySubtitle}>Try selecting All to view every donation bin.</Text>
+            <StateCard
+              bare
+              icon="pin"
+              title="No bins match this filter"
+              message="Try viewing all donation bins to see every nearby location."
+              actionLabel="Show All Bins"
+              actionVariant="secondary"
+              onAction={() => setFilter("all")}
+            />
           </View>
         }
       />
@@ -395,6 +414,15 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.7,
+  },
+  locationBtnContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  skeletonWrap: {
+    padding: 16,
+    gap: 12,
   },
   locationButtonText: {
     color: colors.text,

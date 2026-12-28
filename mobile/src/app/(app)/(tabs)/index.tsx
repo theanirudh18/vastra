@@ -3,14 +3,17 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
-import { getNextBadgeProgress } from "@/utils/badges";
+import { formatKg, getNextBadgeProgress } from "@/utils/badges";
 import { formatDonationTimestamp, sortDonationsNewestFirst } from "@/utils/history";
 
 export default function HomeScreen() {
@@ -66,6 +69,21 @@ export default function HomeScreen() {
 
   const firstName = (profile?.name ?? "Donor").trim().split(/\s+/)[0] || "Donor";
 
+  const showInitialSkeleton = meQuery.isLoading && !meQuery.data;
+
+  if (showInitialSkeleton) {
+    return (
+      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <SkeletonCard lines={3} />
+          <SkeletonStatRow />
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={3} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
       <ScrollView
@@ -111,9 +129,16 @@ export default function HomeScreen() {
               {badgeProgress.nextBadge ? (
                 <>
                   <View style={styles.badgeHeader}>
-                    <Text style={styles.badgeTitle}>
-                      Next badge: {badgeProgress.nextBadge.icon} {badgeProgress.nextBadge.name}
-                    </Text>
+                    <View style={styles.badgeTitleRow}>
+                      <AppIcon
+                        name={getBadgeIconName(badgeProgress.nextBadge.key)}
+                        size={16}
+                        color={colors.accentBright}
+                      />
+                      <Text style={styles.badgeTitle}>
+                        Next badge: {badgeProgress.nextBadge.name}
+                      </Text>
+                    </View>
                     <Text style={styles.badgePct}>{badgeProgress.progressPercent}%</Text>
                   </View>
                   <View style={styles.progressTrack}>
@@ -122,8 +147,8 @@ export default function HomeScreen() {
                     />
                   </View>
                   <Text style={styles.badgeHint}>
-                    {badgeProgress.remainingKg.toFixed(2)} kg to unlock ({badgeProgress.earnedCount}
-                    /{badges.length} earned)
+                    {formatKg(badgeProgress.remainingKg)} kg to go ({badgeProgress.earnedCount}/
+                    {badges.length} earned)
                   </Text>
                 </>
               ) : (
@@ -144,18 +169,21 @@ export default function HomeScreen() {
         <View style={styles.actionsBlock}>
           <Button
             label="Scan Bin QR Code"
+            icon="scan"
             size="lg"
             variant="primary"
             onPress={() => router.push("/(app)/(tabs)/scan")}
           />
           <Button
             label="Find Donation Bins"
+            icon="map"
             size="lg"
             variant="secondary"
             onPress={() => router.push("/(app)/(tabs)/bins")}
           />
           <Button
             label="Request Pickup (Large Donations)"
+            icon="shipping"
             size="lg"
             variant="outline"
             onPress={() => router.push("/(app)/pickups")}
@@ -166,18 +194,25 @@ export default function HomeScreen() {
         <Card>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Donations</Text>
-            <Pressable onPress={() => router.push("/(app)/(tabs)/profile")}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="See all donations in profile"
+              onPress={() => router.push("/(app)/(tabs)/profile")}
+            >
               <Text style={styles.seeAll}>See all</Text>
             </Pressable>
           </View>
 
           {recentDonations.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No donations yet</Text>
-              <Text style={styles.emptySubtitle}>
-                Scan a Vastra bin QR code to record your first donation and start earning badges.
-              </Text>
-            </View>
+            <StateCard
+              bare
+              icon="inbox"
+              title="No donations yet"
+              message="Scan a Vastra bin QR code to record your first donation and start earning badges."
+              actionLabel="Scan Bin QR Code"
+              actionIcon="scan"
+              onAction={() => router.push("/(app)/(tabs)/scan")}
+            />
           ) : (
             recentDonations.map((item) => (
               <View key={item.id} style={styles.donationRow}>
@@ -287,12 +322,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
+  badgeTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+    marginRight: 8,
+  },
   badgeTitle: {
     fontSize: 13,
     fontWeight: "700",
     color: colors.white,
-    flex: 1,
-    marginRight: 8,
+    flexShrink: 1,
   },
   badgePct: {
     fontSize: 13,

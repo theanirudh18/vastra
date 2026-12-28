@@ -1,5 +1,5 @@
 import type { Badge } from "@/types/auth";
-import { getInitials, getNextBadgeProgress } from "@/utils/badges";
+import { formatKg, getBadgeRemainingKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
 
 const sampleBadges: Badge[] = [
   {
@@ -53,5 +53,14 @@ describe("badge utilities", () => {
     expect(getInitials("Alice Smith")).toBe("AS");
     expect(getInitials("  ram  ")).toBe("R");
     expect(getInitials("   ")).toBe("U");
+  });
+
+  it("formats kg values cleanly without trailing zeros", () => {
+    expect(formatKg(2.5)).toBe("2.5");
+    expect(formatKg(2.0)).toBe("2");
+    expect(formatKg(0.25)).toBe("0.25");
+    expect(formatKg(5.1)).toBe("5.1");
+    expect(getBadgeRemainingKg(5, 2.5)).toBe(2.5);
+    expect(getBadgeRemainingKg(5, 7)).toBe(0);
   });
 });
