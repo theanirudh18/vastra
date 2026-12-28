@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { DonationReceiptModal } from "@/components/vastra/DonationReceiptModal";
 import { ShareImpactModal } from "@/components/vastra/ShareImpactCard";
 import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
@@ -14,6 +15,7 @@ import { radius, type ThemeColors, type ThemeMode } from "@/constants/vastraThem
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useTheme } from "@/context/ThemeContext";
+import type { Donation } from "@/schemas/api";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
 import { formatKg, getBadgeRemainingKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
@@ -42,6 +44,7 @@ export default function ProfileScreen() {
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [shareModalVisible, setShareModalVisible] = useState(false);
+  const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -362,7 +365,13 @@ export default function ProfileScreen() {
                 <View key={group.month} style={styles.monthGroup}>
                   <Text style={styles.monthHeader}>{group.month}</Text>
                   {group.items.map((item) => (
-                    <View key={item.id} style={styles.historyItem}>
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View receipt for donation of ${item.items} items`}
+                      style={({ pressed }) => [styles.historyItem, pressed && styles.itemPressed]}
+                      onPress={() => setSelectedDonation(item)}
+                    >
                       <View style={styles.historyTop}>
                         <Text style={styles.historyMain}>
                           {item.items} {item.items === 1 ? "item" : "items"} —{" "}
@@ -373,10 +382,13 @@ export default function ProfileScreen() {
                       <Text style={styles.historyMeta}>
                         {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
                       </Text>
-                      <Text style={styles.historyDate}>
-                        {formatDonationTimestamp(item.created_at)}
-                      </Text>
-                    </View>
+                      <View style={styles.historyFooter}>
+                        <Text style={styles.historyDate}>
+                          {formatDonationTimestamp(item.created_at)}
+                        </Text>
+                        <Text style={styles.receiptHint}>View receipt</Text>
+                      </View>
+                    </Pressable>
                   ))}
                 </View>
               ))}
@@ -439,6 +451,16 @@ export default function ProfileScreen() {
         onClose={() => setShareModalVisible(false)}
         firstName={getFirstName(profile?.name)}
         totalKg={totalKg}
+      />
+      <DonationReceiptModal
+        visible={selectedDonation !== null}
+        donation={selectedDonation}
+        binLabel={
+          selectedDonation
+            ? (binLabelMap.get(selectedDonation.bin_id) ?? `Bin #${selectedDonation.bin_id}`)
+            : ""
+        }
+        onClose={() => setSelectedDonation(null)}
       />
     </SafeAreaView>
   );
@@ -707,7 +729,20 @@ function createStyles(colors: ThemeColors) {
     historyDate: {
       fontSize: 12,
       color: colors.textMuted,
-      marginTop: 2,
+    },
+    historyFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginTop: 4,
+    },
+    receiptHint: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    itemPressed: {
+      opacity: 0.85,
     },
     toggleButton: {
       marginTop: 4,

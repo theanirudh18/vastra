@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { DonationReceiptModal } from "@/components/vastra/DonationReceiptModal";
 import { MonthlyGoalCard } from "@/components/vastra/MonthlyGoalCard";
 import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
@@ -13,6 +14,7 @@ import { StateCard } from "@/components/vastra/StateCard";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import type { Donation } from "@/schemas/api";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getMonthlyGoalKg, setMonthlyGoalKg } from "@/services/preferences";
 import { getToken } from "@/services/token";
@@ -26,6 +28,7 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
+  const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -268,7 +271,13 @@ export default function HomeScreen() {
             />
           ) : (
             recentDonations.map((item) => (
-              <View key={item.id} style={styles.donationRow}>
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`View receipt for donation of ${item.items} items`}
+                style={({ pressed }) => [styles.donationRow, pressed && styles.guideLinkPressed]}
+                onPress={() => setSelectedDonation(item)}
+              >
                 <View style={styles.donationTop}>
                   <Text style={styles.donationMain}>
                     {item.items} {item.items === 1 ? "item" : "items"} —{" "}
@@ -279,12 +288,28 @@ export default function HomeScreen() {
                 <Text style={styles.donationMeta}>
                   {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
                 </Text>
-                <Text style={styles.donationDate}>{formatDonationTimestamp(item.created_at)}</Text>
-              </View>
+                <View style={styles.donationFooter}>
+                  <Text style={styles.donationDate}>
+                    {formatDonationTimestamp(item.created_at)}
+                  </Text>
+                  <Text style={styles.receiptHint}>View receipt</Text>
+                </View>
+              </Pressable>
             ))
           )}
         </Card>
       </ScrollView>
+
+      <DonationReceiptModal
+        visible={selectedDonation !== null}
+        donation={selectedDonation}
+        binLabel={
+          selectedDonation
+            ? (binLabelMap.get(selectedDonation.bin_id) ?? `Bin #${selectedDonation.bin_id}`)
+            : ""
+        }
+        onClose={() => setSelectedDonation(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -505,7 +530,17 @@ function createStyles(colors: ThemeColors) {
     donationDate: {
       fontSize: 12,
       color: colors.textMuted,
-      marginTop: 2,
+    },
+    donationFooter: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginTop: 4,
+    },
+    receiptHint: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primaryText,
     },
   });
 }

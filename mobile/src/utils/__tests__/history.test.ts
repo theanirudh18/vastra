@@ -1,5 +1,6 @@
 import type { Donation } from "@/schemas/api";
 import {
+  calculateDonationEstimates,
   filterAndGroupDonations,
   getAvailableMonths,
   HISTORY_PREVIEW_LIMIT,
@@ -60,5 +61,20 @@ describe("donation history utilities", () => {
     expect(oct.hasMore).toBe(false);
     expect(oct.groups).toHaveLength(1);
     expect(oct.groups[0].items.map((d) => d.id)).toEqual([1]);
+  });
+
+  it("computes estimated CO2 saved and families helped safely", () => {
+    expect(calculateDonationEstimates(5, 2.5)).toEqual({
+      estimatedCo2Kg: 50,
+      estimatedFamiliesHelped: 2,
+    });
+    expect(calculateDonationEstimates(1, 0.3)).toEqual({
+      estimatedCo2Kg: 6,
+      estimatedFamiliesHelped: 0,
+    });
+    expect(calculateDonationEstimates(-2, Number.NaN)).toEqual({
+      estimatedCo2Kg: 0,
+      estimatedFamiliesHelped: 0,
+    });
   });
 });

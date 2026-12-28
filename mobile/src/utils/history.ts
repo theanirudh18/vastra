@@ -29,12 +29,25 @@ export function formatDonationTimestamp(dateStr: string): string {
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return "Unknown date";
   return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
     year: "numeric",
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+export function calculateDonationEstimates(
+  items: number,
+  weightKg: number
+): { estimatedCo2Kg: number; estimatedFamiliesHelped: number } {
+  const safeItems = Number.isFinite(items) && items > 0 ? Math.floor(items) : 0;
+  const safeKg = Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 0;
+  return {
+    estimatedCo2Kg: Number((safeKg * 20).toFixed(2)),
+    estimatedFamiliesHelped: Math.floor(safeItems / 2),
+  };
 }
 
 export function getAvailableMonths(history: readonly Donation[]): string[] {
