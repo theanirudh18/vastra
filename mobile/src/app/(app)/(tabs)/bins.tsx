@@ -18,7 +18,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/vastra/AppIcon";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 import { fetchBinsRequest } from "@/services/api";
 import type { Bin, BinType } from "@/types/bin";
 import { distanceKm, formatDistance, type Coordinates } from "@/utils/geo";
@@ -49,6 +50,8 @@ const TYPE_LABELS: Record<BinType, string> = {
 
 export default function BinsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const mapRef = useRef<MapView | null>(null);
 
   const {
@@ -261,10 +264,10 @@ export default function BinsScreen() {
           onPress={() => void handleMyLocation()}
         >
           {locating ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={colors.primaryText} />
           ) : (
             <View style={styles.locationBtnContent}>
-              <AppIcon name="myLocation" size={16} color={colors.primary} />
+              <AppIcon name="myLocation" size={16} color={colors.primaryText} />
               <Text style={styles.locationButtonText}>My Location</Text>
             </View>
           )}
@@ -318,7 +321,7 @@ export default function BinsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => loadBins()}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -345,249 +348,218 @@ export default function BinsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.background,
-    padding: 24,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: colors.textSecondary,
-  },
-  errorCard: {
-    width: "100%",
-    maxWidth: 380,
-    alignItems: "center",
-  },
-  errorTitle: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: colors.text,
-    marginBottom: 8,
-  },
-  errorMessage: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 18,
-  },
-  mapWrapper: {
-    height: "44%",
-    minHeight: 220,
-    width: "100%",
-    position: "relative",
-    backgroundColor: colors.surfaceMuted,
-  },
-  map: {
-    flex: 1,
-  },
-  locationButton: {
-    position: "absolute",
-    right: 12,
-    bottom: 12,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    minWidth: 112,
-    alignItems: "center",
-    ...Platform.select({
-      android: { elevation: 3 },
-      ios: {
-        shadowColor: "#000",
-        shadowOpacity: 0.14,
-        shadowRadius: 6,
-        shadowOffset: { width: 0, height: 2 },
-      },
-    }),
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-  locationBtnContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  skeletonWrap: {
-    padding: 16,
-    gap: 12,
-  },
-  locationButtonText: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  callout: {
-    width: 190,
-    padding: 4,
-  },
-  calloutTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  calloutAddress: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  calloutAction: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-    marginTop: 4,
-  },
-  noticeBar: {
-    backgroundColor: colors.accentSoft,
-    borderBottomWidth: 1,
-    borderBottomColor: "#FCD34D",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  noticeText: {
-    color: colors.accentText,
-    fontSize: 13,
-  },
-  inlineErrorBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.dangerSoft,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.dangerBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  inlineErrorText: {
-    flex: 1,
-    color: colors.danger,
-    fontSize: 13,
-  },
-  inlineRetryText: {
-    color: colors.danger,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  filterContainer: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  filterRow: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  filterChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  filterChipText: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  filterChipTextActive: {
-    color: colors.white,
-  },
-  listContent: {
-    padding: 14,
-    paddingBottom: 24,
-  },
-  countText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.textSecondary,
-    marginBottom: 8,
-  },
-  binCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  binCardPressed: {
-    opacity: 0.85,
-  },
-  binCardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  binName: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  typePill: {
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  typePillText: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  binAddress: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
-  binMetaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    marginTop: 10,
-  },
-  binMeta: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    fontWeight: "600",
-  },
-  binDistance: {
-    fontSize: 12,
-    color: colors.primary,
-    fontWeight: "700",
-  },
-  emptyBox: {
-    paddingVertical: 32,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      padding: 24,
+    },
+    mapWrapper: {
+      height: "44%",
+      minHeight: 220,
+      width: "100%",
+      position: "relative",
+      backgroundColor: colors.surfaceMuted,
+    },
+    map: {
+      flex: 1,
+    },
+    locationButton: {
+      position: "absolute",
+      right: 12,
+      bottom: 12,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      minWidth: 112,
+      alignItems: "center",
+      ...Platform.select({
+        android: { elevation: 3 },
+        ios: {
+          shadowColor: "#000",
+          shadowOpacity: 0.14,
+          shadowRadius: 6,
+          shadowOffset: { width: 0, height: 2 },
+        },
+      }),
+    },
+    buttonDisabled: {
+      opacity: 0.7,
+    },
+    locationBtnContent: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    skeletonWrap: {
+      padding: 16,
+      gap: 12,
+    },
+    locationButtonText: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    callout: {
+      width: 190,
+      padding: 4,
+    },
+    calloutTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: "#14261B",
+    },
+    calloutAddress: {
+      fontSize: 12,
+      color: "#4A5A50",
+      marginTop: 2,
+    },
+    calloutAction: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: "#14532D",
+      marginTop: 4,
+    },
+    noticeBar: {
+      backgroundColor: colors.accentSoft,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.accentBorder,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    noticeText: {
+      color: colors.accentText,
+      fontSize: 13,
+    },
+    inlineErrorBar: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.dangerSoft,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.dangerBorder,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+    },
+    inlineErrorText: {
+      flex: 1,
+      color: colors.danger,
+      fontSize: 13,
+    },
+    inlineRetryText: {
+      color: colors.danger,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    filterContainer: {
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    filterRow: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      gap: 8,
+    },
+    filterChip: {
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    filterChipText: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    filterChipTextActive: {
+      color: colors.white,
+    },
+    listContent: {
+      padding: 14,
+      paddingBottom: 24,
+    },
+    countText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    binCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    binCardPressed: {
+      opacity: 0.85,
+    },
+    binCardTop: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+    },
+    binName: {
+      flex: 1,
+      fontSize: 16,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    typePill: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    typePillText: {
+      color: colors.primaryText,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    binAddress: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 4,
+    },
+    binMetaRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+      marginTop: 10,
+    },
+    binMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: "600",
+    },
+    binDistance: {
+      fontSize: 12,
+      color: colors.primaryText,
+      fontWeight: "700",
+    },
+    emptyBox: {
+      paddingVertical: 32,
+      alignItems: "center",
+    },
+  });
+}

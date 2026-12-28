@@ -10,8 +10,9 @@ import { MonthlyGoalCard } from "@/components/vastra/MonthlyGoalCard";
 import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getMonthlyGoalKg, setMonthlyGoalKg } from "@/services/preferences";
 import { getToken } from "@/services/token";
@@ -22,6 +23,8 @@ import { DEFAULT_MONTHLY_GOAL_KG, getCurrentMonthDonatedKg } from "@/utils/month
 export default function HomeScreen() {
   const { user, totalKg: ctxTotalKg, familiesHelped: ctxFamilies, logout, updateUser } = useAuth();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
 
   const meQuery = useQuery({
@@ -120,7 +123,7 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={meQuery.isRefetching}
             onRefresh={() => void meQuery.refetch()}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -230,7 +233,7 @@ export default function HomeScreen() {
             onPress={() => router.push("/(app)/clothing-guide")}
           >
             <View style={styles.guideIconWrap}>
-              <AppIcon name="guide" size={20} color={colors.primary} />
+              <AppIcon name="guide" size={20} color={colors.primaryText} />
             </View>
             <View style={styles.guideCopy}>
               <Text style={styles.guideTitle}>Clothing Guide</Text>
@@ -286,237 +289,223 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 28,
-  },
-  inlineError: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  inlineErrorText: {
-    flex: 1,
-    color: colors.danger,
-    fontSize: 13,
-  },
-  inlineRetry: {
-    color: colors.danger,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  heroCard: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  greetingRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 12,
-  },
-  greetingCopy: {
-    flex: 1,
-  },
-  greeting: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: colors.white,
-  },
-  tagline: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primaryMint,
-    marginTop: 2,
-  },
-  pointsPill: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignItems: "center",
-    minWidth: 72,
-  },
-  pointsValue: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  pointsLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  badgeBlock: {
-    marginTop: 18,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.18)",
-  },
-  badgeHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  badgeTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    flex: 1,
-    marginRight: 8,
-  },
-  badgeTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.white,
-    flexShrink: 1,
-  },
-  badgePct: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.accentBright,
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 8,
-    backgroundColor: colors.accent,
-    borderRadius: 4,
-  },
-  badgeHint: {
-    fontSize: 12,
-    color: colors.primaryMint,
-    marginTop: 6,
-  },
-  allUnlocked: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.accentBright,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  actionsBlock: {
-    gap: 10,
-  },
-  guideLinkCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  guideLinkPressed: {
-    opacity: 0.85,
-  },
-  guideIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  guideCopy: {
-    flex: 1,
-  },
-  guideTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  guideSubtitle: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  seeAll: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  emptyBox: {
-    paddingVertical: 18,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: 4,
-    lineHeight: 19,
-  },
-  donationRow: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    marginBottom: 8,
-  },
-  donationTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  donationMain: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  donationPts: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.accentText,
-  },
-  donationMeta: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 3,
-  },
-  donationDate: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      gap: 14,
+      paddingBottom: 28,
+    },
+    inlineError: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    inlineErrorText: {
+      flex: 1,
+      color: colors.danger,
+      fontSize: 13,
+    },
+    inlineRetry: {
+      color: colors.danger,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    heroCard: {
+      backgroundColor: colors.heroBg,
+      borderColor: colors.heroBorder,
+    },
+    greetingRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 12,
+    },
+    greetingCopy: {
+      flex: 1,
+    },
+    greeting: {
+      fontSize: 24,
+      fontWeight: "800",
+      color: colors.white,
+    },
+    tagline: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.primaryMint,
+      marginTop: 2,
+    },
+    pointsPill: {
+      backgroundColor: colors.accent,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      alignItems: "center",
+      minWidth: 72,
+    },
+    pointsValue: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.onAccent,
+    },
+    pointsLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.onAccent,
+    },
+    badgeBlock: {
+      marginTop: 18,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(255,255,255,0.18)",
+    },
+    badgeHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+    },
+    badgeTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      flex: 1,
+      marginRight: 8,
+    },
+    badgeTitle: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.white,
+      flexShrink: 1,
+    },
+    badgePct: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.accentBright,
+    },
+    progressTrack: {
+      height: 8,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      borderRadius: 4,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: 8,
+      backgroundColor: colors.accent,
+      borderRadius: 4,
+    },
+    badgeHint: {
+      fontSize: 12,
+      color: colors.primaryMint,
+      marginTop: 6,
+    },
+    allUnlocked: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.accentBright,
+    },
+    statsRow: {
+      flexDirection: "row",
+      gap: 10,
+    },
+    actionsBlock: {
+      gap: 10,
+    },
+    guideLinkCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    guideLinkPressed: {
+      opacity: 0.85,
+    },
+    guideIconWrap: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    guideCopy: {
+      flex: 1,
+    },
+    guideTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    guideSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 1,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 12,
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    seeAll: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    donationRow: {
+      backgroundColor: colors.background,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 12,
+      marginBottom: 8,
+    },
+    donationTop: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+    },
+    donationMain: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    donationPts: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.accentText,
+    },
+    donationMeta: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 3,
+    },
+    donationDate: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+  });
+}

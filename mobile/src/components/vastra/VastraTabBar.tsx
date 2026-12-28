@@ -1,8 +1,9 @@
-import type { ComponentProps } from "react";
+import { useMemo, type ComponentProps } from "react";
 import type { Tabs } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AppIcon, type AppIconName } from "@/components/vastra/AppIcon";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
@@ -15,6 +16,9 @@ const TAB_CONFIG: Record<string, { label: string; icon: AppIconName }> = {
 };
 
 export function VastraTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.outerWrap}>
       <View
@@ -89,7 +93,7 @@ export function VastraTabBar({ state, descriptors, emitter, navigateToTab, inset
                 <AppIcon
                   name={config.icon}
                   size={21}
-                  color={isFocused ? colors.primary : colors.textMuted}
+                  color={isFocused ? colors.primaryText : colors.textMuted}
                 />
               </View>
               <Text style={[styles.label, isFocused && styles.labelActive]}>{config.label}</Text>
@@ -101,98 +105,100 @@ export function VastraTabBar({ state, descriptors, emitter, navigateToTab, inset
   );
 }
 
-const styles = StyleSheet.create({
-  outerWrap: {
-    backgroundColor: colors.background,
-    paddingTop: 20,
-  },
-  bar: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: 1.5,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: colors.borderStrong,
-    paddingTop: 8,
-    paddingHorizontal: 6,
-    shadowColor: "#14261B",
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 12,
-  },
-  tabSlot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 3,
-    paddingVertical: 2,
-  },
-  iconPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconPillActive: {
-    backgroundColor: colors.primarySoft,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: colors.textMuted,
-  },
-  labelActive: {
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  scanSlot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 2,
-  },
-  scanHalo: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: -28,
-    marginBottom: 2,
-    shadowColor: "#14532D",
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 10,
-  },
-  scanHaloActive: {
-    borderColor: colors.accent,
-    borderWidth: 2.5,
-  },
-  scanCircle: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scanCircleActive: {
-    backgroundColor: colors.primaryPressed,
-  },
-  scanLabel: {
-    color: colors.text,
-    fontWeight: "700",
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    outerWrap: {
+      backgroundColor: colors.background,
+      paddingTop: 20,
+    },
+    bar: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      borderTopWidth: 1.5,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: colors.borderStrong,
+      paddingTop: 8,
+      paddingHorizontal: 6,
+      shadowColor: "#000000",
+      shadowOpacity: 0.14,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: -4 },
+      elevation: 12,
+    },
+    tabSlot: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 3,
+      paddingVertical: 2,
+    },
+    iconPill: {
+      paddingHorizontal: 14,
+      paddingVertical: 5,
+      borderRadius: radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    iconPillActive: {
+      backgroundColor: colors.primarySoft,
+    },
+    label: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    labelActive: {
+      fontWeight: "800",
+      color: colors.primaryText,
+    },
+    scanSlot: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "flex-end",
+      paddingBottom: 2,
+    },
+    scanHalo: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.borderStrong,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: -28,
+      marginBottom: 2,
+      shadowColor: "#000000",
+      shadowOpacity: 0.28,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 10,
+    },
+    scanHaloActive: {
+      borderColor: colors.accent,
+      borderWidth: 2.5,
+    },
+    scanCircle: {
+      width: 54,
+      height: 54,
+      borderRadius: 27,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    scanCircleActive: {
+      backgroundColor: colors.primaryPressed,
+    },
+    scanLabel: {
+      color: colors.text,
+      fontWeight: "700",
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+  });
+}

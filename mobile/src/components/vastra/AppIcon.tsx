@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ColorValue } from "react-native";
-import { colors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 
 type IconSpec = Extract<SymbolViewProps["name"], object>;
 
@@ -63,6 +63,7 @@ interface AppIconProps {
   color?: ColorValue;
 }
 
-export function AppIcon({ name, size = 20, color = colors.primary }: AppIconProps) {
-  return <SymbolView name={ICONS[name]} size={size} tintColor={color} />;
+export function AppIcon({ name, size = 20, color }: AppIconProps) {
+  const { colors } = useTheme();
+  return <SymbolView name={ICONS[name]} size={size} tintColor={color ?? colors.primaryText} />;
 }

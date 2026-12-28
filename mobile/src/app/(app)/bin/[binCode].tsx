@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 import { fetchBinByCodeRequest } from "@/services/api";
 import type { BinType } from "@/types/bin";
 import { buildGoogleMapsDirectionsUrl, distanceKm, formatDistance } from "@/utils/geo";
@@ -19,6 +21,8 @@ const TYPE_LABELS: Record<BinType, string> = {
 };
 
 export default function BinDetailsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { binCode, userLat, userLng } = useLocalSearchParams<{
     binCode?: string;
     userLat?: string;
@@ -154,97 +158,75 @@ export default function BinDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 16,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.background,
-    padding: 24,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: colors.textSecondary,
-  },
-  errorCard: {
-    width: "100%",
-    maxWidth: 380,
-    alignItems: "center",
-    gap: 10,
-  },
-  codeBadge: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.primarySoft,
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: "700",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  address: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  distance: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-    marginTop: 8,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: 18,
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 12,
-    marginBottom: 12,
-  },
-  infoLabel: {
-    fontSize: 14,
-    color: colors.textSecondary,
-  },
-  infoValue: {
-    flex: 1,
-    textAlign: "right",
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-  },
-  directionsButton: {
-    marginTop: 14,
-  },
-  errorTitle: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: colors.text,
-    textAlign: "center",
-  },
-  errorMessage: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 8,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      padding: 24,
+    },
+    codeBadge: {
+      alignSelf: "flex-start",
+      backgroundColor: colors.primarySoft,
+      color: colors.primaryText,
+      fontSize: 12,
+      fontWeight: "700",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      marginBottom: 10,
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    address: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginTop: 6,
+      lineHeight: 20,
+    },
+    distance: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primaryText,
+      marginTop: 8,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: 18,
+    },
+    infoRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "flex-start",
+      gap: 12,
+      marginBottom: 12,
+    },
+    infoLabel: {
+      fontSize: 14,
+      color: colors.textSecondary,
+    },
+    infoValue: {
+      flex: 1,
+      textAlign: "right",
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    directionsButton: {
+      marginTop: 14,
+    },
+  });
+}

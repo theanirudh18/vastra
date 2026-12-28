@@ -7,11 +7,13 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { VastraSplash } from "@/components/vastra/VastraSplash";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { OnboardingProvider, useOnboarding } from "@/context/OnboardingContext";
+import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { queryClient } from "@/lib/queryClient";
 
 function RootNavigator() {
   const { status: authStatus } = useAuth();
   const { status: onboardingStatus } = useOnboarding();
+  const { isDark } = useTheme();
   const segments = useSegments();
   const router = useRouter();
   const [introDone, setIntroDone] = useState(false);
@@ -55,7 +57,7 @@ function RootNavigator() {
   }, [authStatus, onboardingStatus, segments, router]);
 
   const useLightStatusBar =
-    !introDone || (onboardingStatus !== "needed" && authStatus === "authenticated");
+    !introDone || isDark || (onboardingStatus !== "needed" && authStatus === "authenticated");
 
   return (
     <View style={{ flex: 1 }}>
@@ -74,13 +76,15 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <OnboardingProvider>
-          <AuthProvider>
-            <RootNavigator />
-          </AuthProvider>
-        </OnboardingProvider>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <OnboardingProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </OnboardingProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

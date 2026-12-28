@@ -1,18 +1,20 @@
 import { Stack } from "expo-router";
-import { colors } from "@/constants/vastraTheme";
-
-const headerOptions = {
-  headerStyle: {
-    backgroundColor: colors.primary,
-    borderBottomWidth: 3,
-    borderBottomColor: colors.accent,
-  },
-  headerTintColor: colors.white,
-  headerTitleStyle: { fontWeight: "800" as const, fontSize: 19, color: colors.white },
-  headerShadowVisible: true,
-};
+import { useTheme } from "@/context/ThemeContext";
 
 export default function AppLayout() {
+  const { colors } = useTheme();
+
+  const headerOptions = {
+    headerStyle: {
+      backgroundColor: colors.headerBg,
+      borderBottomWidth: 3,
+      borderBottomColor: colors.accent,
+    },
+    headerTintColor: colors.white,
+    headerTitleStyle: { fontWeight: "800" as const, fontSize: 19, color: colors.white },
+    headerShadowVisible: true,
+  };
+
   return (
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -1,16 +1,21 @@
 import { useRouter } from "expo-router";
+import { useMemo } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon, getBadgeIconName, type AppIconName } from "@/components/vastra/AppIcon";
 import { Card } from "@/components/vastra/Card";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { formatDonationTimestamp } from "@/utils/history";
 import type { AppNotification } from "@/utils/notifications";
 
-function getNotificationVisual(item: AppNotification): {
+function getNotificationVisual(
+  item: AppNotification,
+  colors: ThemeColors
+): {
   icon: AppIconName;
   iconBg: string;
   iconColor: string;
@@ -39,13 +44,15 @@ function getNotificationVisual(item: AppNotification): {
       return {
         icon: "checkCircle",
         iconBg: colors.primarySoft,
-        iconColor: colors.primary,
+        iconColor: colors.primaryText,
       };
   }
 }
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const {
     notifications,
     unreadCount,
@@ -108,7 +115,7 @@ export default function NotificationsScreen() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => void refresh()}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -135,7 +142,7 @@ export default function NotificationsScreen() {
                   style={({ pressed }) => [styles.markAllBtn, pressed && styles.pressed]}
                   onPress={() => void markAllRead()}
                 >
-                  <AppIcon name="doneAll" size={16} color={colors.primary} />
+                  <AppIcon name="doneAll" size={16} color={colors.primaryText} />
                   <Text style={styles.markAllText}>Mark all read</Text>
                 </Pressable>
               ) : null}
@@ -144,7 +151,7 @@ export default function NotificationsScreen() {
             <View style={styles.list}>
               {notifications.map((item) => {
                 const unread = !readIdSet.has(item.id);
-                const visual = getNotificationVisual(item);
+                const visual = getNotificationVisual(item, colors);
                 return (
                   <Pressable
                     key={item.id}
@@ -185,109 +192,111 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 12,
-    paddingBottom: 28,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.background,
-    padding: 20,
-  },
-  toolbar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 2,
-  },
-  summary: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  markAllBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-  },
-  markAllText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  list: {
-    gap: 10,
-  },
-  itemCard: {
-    paddingVertical: 14,
-  },
-  itemCardUnread: {
-    borderColor: colors.accent,
-    borderWidth: 1.5,
-  },
-  itemRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 1,
-  },
-  itemCopy: {
-    flex: 1,
-    gap: 3,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  itemTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  itemTitleUnread: {
-    fontWeight: "800",
-  },
-  unreadDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.accent,
-  },
-  itemMessage: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    lineHeight: 19,
-  },
-  itemTime: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      gap: 12,
+      paddingBottom: 28,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      padding: 20,
+    },
+    toolbar: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 2,
+    },
+    summary: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      textTransform: "uppercase",
+      letterSpacing: 0.4,
+    },
+    markAllBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+    },
+    markAllText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    list: {
+      gap: 10,
+    },
+    itemCard: {
+      paddingVertical: 14,
+    },
+    itemCardUnread: {
+      borderColor: colors.accent,
+      borderWidth: 1.5,
+    },
+    itemRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 12,
+    },
+    iconCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: "center",
+      justifyContent: "center",
+      marginTop: 1,
+    },
+    itemCopy: {
+      flex: 1,
+      gap: 3,
+    },
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    itemTitle: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    itemTitleUnread: {
+      fontWeight: "800",
+    },
+    unreadDot: {
+      width: 9,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: colors.accent,
+    },
+    itemMessage: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      lineHeight: 19,
+    },
+    itemTime: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    pressed: {
+      opacity: 0.85,
+    },
+  });
+}

@@ -1,15 +1,17 @@
 import { Tabs } from "expo-router";
 import { NotificationBellButton } from "@/components/vastra/NotificationBellButton";
 import { VastraTabBar } from "@/components/vastra/VastraTabBar";
-import { colors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 
 export default function AppTabsLayout() {
+  const { colors } = useTheme();
+
   return (
     <Tabs
       tabBar={(props) => <VastraTabBar {...props} />}
       screenOptions={{
         headerStyle: {
-          backgroundColor: colors.primary,
+          backgroundColor: colors.headerBg,
           borderBottomWidth: 3,
           borderBottomColor: colors.accent,
         },
