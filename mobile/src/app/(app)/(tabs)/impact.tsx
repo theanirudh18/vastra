@@ -1,27 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useRouter } from "expo-router";
+import { useMemo, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { LeaderboardPodium } from "@/components/vastra/LeaderboardPodium";
+import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { fetchImpactRequest, fetchLeaderboardRequest } from "@/services/api";
-import { getInitials } from "@/utils/badges";
+import { formatKg, getInitials } from "@/utils/badges";
+import { splitLeaderboard } from "@/utils/leaderboard";
 
-const LEADERBOARD_PREVIEW_LIMIT = 5;
+const REST_PREVIEW_LIMIT = 5;
 
 export default function ImpactScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
 
   const impactQuery = useQuery({
@@ -44,11 +42,20 @@ export default function ImpactScreen() {
     void Promise.all([impactQuery.refetch(), leaderboardQuery.refetch()]);
   }
 
+  const leaders = useMemo(() => leaderboardQuery.data ?? [], [leaderboardQuery.data]);
+  const { podiumOrder, rest } = useMemo(() => splitLeaderboard(leaders), [leaders]);
+  const maxKg = leaders.length > 0 ? Math.max(Number(leaders[0].total_kg), 1) : 1;
+  const visibleRest = expanded ? rest : rest.slice(0, REST_PREVIEW_LIMIT);
+  const hasMoreRest = rest.length > REST_PREVIEW_LIMIT;
+
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.mutedText}>Loading impact & leaderboard...</Text>
+      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <SkeletonStatRow />
+          <SkeletonCard lines={4} />
+          <SkeletonCard lines={3} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -61,21 +68,19 @@ export default function ImpactScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Couldn&apos;t load impact</Text>
-          <Text style={styles.errorMessage}>{message}</Text>
-          <Button label="Retry" onPress={handleRefresh} />
-        </Card>
+        <StateCard
+          icon="wifiOff"
+          tone="error"
+          title="Couldn't load impact"
+          message={message}
+          actionLabel="Retry"
+          onAction={handleRefresh}
+        />
       </SafeAreaView>
     );
   }
 
   const impact = impactQuery.data;
-  const leaders = leaderboardQuery.data ?? [];
-  const topDonor = leaders.length > 0 ? leaders[0] : null;
-  const visibleLeaders = expanded ? leaders : leaders.slice(0, LEADERBOARD_PREVIEW_LIMIT);
-  const hasMoreLeaders = leaders.length > LEADERBOARD_PREVIEW_LIMIT;
-  const maxKg = topDonor ? Math.max(Number(topDonor.total_kg), 1) : 1;
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
@@ -95,7 +100,7 @@ export default function ImpactScreen() {
             <Text style={styles.inlineErrorText}>
               {combinedError instanceof Error ? combinedError.message : "Failed to refresh."}
             </Text>
-            <Pressable onPress={handleRefresh}>
+            <Pressable onPress={handleRefresh} accessibilityLabel="Retry loading impact data">
               <Text style={styles.inlineRetryText}>Retry</Text>
             </Pressable>
           </View>
@@ -108,7 +113,7 @@ export default function ImpactScreen() {
           </Text>
 
           <View style={styles.statsGrid}>
-            <StatCard value={Number(impact?.kg ?? 0).toFixed(1)} label="kg recycled" />
+            <StatCard value={formatKg(Number(impact?.kg ?? 0))} label="kg recycled" />
             <StatCard value={String(impact?.families ?? 0)} label="Families helped (est.)" />
             <StatCard
               value={Number(impact?.co2 ?? 0).toFixed(0)}
@@ -128,29 +133,22 @@ export default function ImpactScreen() {
           <Text style={styles.sectionSubtitle}>Ranked by total verified weight donated</Text>
 
           {leaders.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No donors yet</Text>
-              <Text style={styles.emptySubtitle}>
-                Scan a bin QR code to record the first donation.
-              </Text>
-            </View>
+            <StateCard
+              bare
+              icon="trophy"
+              title="No donors yet"
+              message="Scan a Vastra bin QR code to record the first donation."
+              actionLabel="Scan Bin QR Code"
+              actionIcon="scan"
+              onAction={() => router.push("/(app)/(tabs)/scan")}
+            />
           ) : (
             <>
-              {topDonor ? (
-                <View style={styles.topDonorCard}>
-                  <Text style={styles.trophy}>🏆</Text>
-                  <Text style={styles.topDonorLabel}>Top Donor</Text>
-                  <Text style={styles.topDonorName}>
-                    {topDonor.name}
-                    {user && topDonor.id === user.id ? " (You)" : ""}
-                  </Text>
-                  <Text style={styles.topDonorKg}>
-                    {Number(topDonor.total_kg).toFixed(2)} kg donated
-                  </Text>
-                </View>
-              ) : null}
+              <LeaderboardPodium items={podiumOrder} currentUserId={user?.id ?? null} />
 
-              {visibleLeaders.map((entry, idx) => {
+              {rest.length > 0 ? <Text style={styles.restHeading}>More Contributors</Text> : null}
+
+              {visibleRest.map(({ entry, rank }) => {
                 const isMe = user !== null && entry.id === user.id;
                 const kg = Number(entry.total_kg);
                 const widthPercent = Math.min(100, Math.max(0, (kg / maxKg) * 100));
@@ -158,7 +156,7 @@ export default function ImpactScreen() {
                 return (
                   <View key={entry.id} style={[styles.leaderRow, isMe && styles.leaderRowMe]}>
                     <View style={styles.rankBadge}>
-                      <Text style={[styles.rankText, isMe && styles.rankTextMe]}>{idx + 1}</Text>
+                      <Text style={[styles.rankText, isMe && styles.rankTextMe]}>{rank}</Text>
                     </View>
                     <View style={[styles.avatar, isMe && styles.avatarMe]}>
                       <Text style={[styles.avatarText, isMe && styles.avatarTextMe]}>
@@ -167,7 +165,11 @@ export default function ImpactScreen() {
                     </View>
                     <View style={styles.leaderInfo}>
                       <View style={styles.nameRow}>
-                        <Text style={[styles.leaderName, isMe && styles.leaderNameMe]}>
+                        <Text
+                          style={[styles.leaderName, isMe && styles.leaderNameMe]}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
+                        >
                           {entry.name}
                         </Text>
                         {isMe ? (
@@ -187,13 +189,13 @@ export default function ImpactScreen() {
                       </View>
                     </View>
                     <Text style={[styles.leaderKg, isMe && styles.leaderKgMe]}>
-                      {kg.toFixed(1)} kg
+                      {formatKg(kg)} kg
                     </Text>
                   </View>
                 );
               })}
 
-              {hasMoreLeaders ? (
+              {hasMoreRest ? (
                 <Button
                   label={expanded ? "See Less" : "See More"}
                   variant="outline"
@@ -225,29 +227,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.background,
     padding: 24,
-  },
-  mutedText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: colors.textSecondary,
-  },
-  errorCard: {
-    width: "100%",
-    maxWidth: 380,
-    alignItems: "center",
-  },
-  errorTitle: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: colors.text,
-    marginBottom: 8,
-  },
-  errorMessage: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: 18,
   },
   inlineErrorBar: {
     flexDirection: "row",
@@ -292,35 +271,13 @@ const styles = StyleSheet.create({
     marginTop: 10,
     lineHeight: 16,
   },
-  topDonorCard: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    padding: 16,
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  trophy: {
-    fontSize: 28,
-    marginBottom: 4,
-  },
-  topDonorLabel: {
-    fontSize: 11,
+  restHeading: {
+    fontSize: 12,
     fontWeight: "700",
-    color: colors.accentBright,
+    color: colors.textSecondary,
     textTransform: "uppercase",
-    letterSpacing: 1,
-  },
-  topDonorName: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: colors.white,
-    marginTop: 2,
-  },
-  topDonorKg: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.primaryMint,
-    marginTop: 2,
+    letterSpacing: 0.6,
+    marginBottom: 8,
   },
   leaderRow: {
     flexDirection: "row",
@@ -375,6 +332,7 @@ const styles = StyleSheet.create({
   },
   leaderInfo: {
     flex: 1,
+    minWidth: 0,
   },
   nameRow: {
     flexDirection: "row",
@@ -428,20 +386,5 @@ const styles = StyleSheet.create({
   },
   toggleButton: {
     marginTop: 6,
-  },
-  emptyBox: {
-    paddingVertical: 24,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
-    textAlign: "center",
   },
 });

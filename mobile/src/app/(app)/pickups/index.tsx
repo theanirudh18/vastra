@@ -1,18 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { SkeletonCard } from "@/components/vastra/Skeleton";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
@@ -91,9 +85,12 @@ export default function PickupsListScreen() {
 
   if (pickupsQuery.isLoading && !pickupsQuery.data) {
     return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.mutedText}>Loading pickup requests...</Text>
+      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <View style={styles.skeletonWrap}>
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
+        </View>
       </SafeAreaView>
     );
   }
@@ -106,11 +103,14 @@ export default function PickupsListScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Couldn&apos;t load requests</Text>
-          <Text style={styles.errorMessage}>{message}</Text>
-          <Button label="Retry" onPress={() => void pickupsQuery.refetch()} />
-        </Card>
+        <StateCard
+          icon="wifiOff"
+          tone="error"
+          title="Couldn't load requests"
+          message={message}
+          actionLabel="Retry"
+          onAction={() => void pickupsQuery.refetch()}
+        />
       </SafeAreaView>
     );
   }
@@ -199,12 +199,14 @@ export default function PickupsListScreen() {
           </View>
         }
         ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyTitle}>No pickup requests yet</Text>
-            <Text style={styles.emptySubtitle}>
-              Have {minKg} kg or more to donate? Tap New Pickup Request above.
-            </Text>
-          </View>
+          <StateCard
+            icon="shipping"
+            title="No pickup requests yet"
+            message={`Have ${minKg} kg or more to donate? Schedule a pickup for large donations.`}
+            actionLabel="New Pickup Request"
+            actionIcon="add"
+            onAction={() => router.push("/(app)/pickups/new")}
+          />
         }
       />
     </SafeAreaView>
@@ -231,6 +233,10 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     paddingBottom: 28,
+  },
+  skeletonWrap: {
+    padding: 16,
+    gap: 12,
   },
   header: {
     marginBottom: 14,

@@ -3,10 +3,12 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { AppIcon, type AppIconName } from "@/components/vastra/AppIcon";
 import { colors, radius } from "@/constants/vastraTheme";
 
 export type ButtonVariant = "primary" | "accent" | "secondary" | "outline" | "danger";
@@ -15,26 +17,30 @@ interface ButtonProps {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  icon?: AppIconName;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   size?: "md" | "lg";
+  accessibilityLabel?: string;
 }
 
 export function Button({
   label,
   onPress,
   variant = "primary",
+  icon,
   loading = false,
   disabled = false,
   style,
   textStyle,
   size = "md",
+  accessibilityLabel,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
 
-  const spinnerColor =
+  const contentColor =
     variant === "primary"
       ? colors.white
       : variant === "accent"
@@ -46,6 +52,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={onPress}
@@ -59,9 +66,14 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={spinnerColor} />
+        <ActivityIndicator size="small" color={contentColor} />
       ) : (
-        <Text style={[styles.textBase, variantTextStyles[variant], textStyle]}>{label}</Text>
+        <View style={styles.contentRow}>
+          {icon ? (
+            <AppIcon name={icon} size={size === "lg" ? 20 : 18} color={contentColor} />
+          ) : null}
+          <Text style={[styles.textBase, variantTextStyles[variant], textStyle]}>{label}</Text>
+        </View>
       )}
     </Pressable>
   );
@@ -85,6 +97,12 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 18,
     minHeight: 54,
+  },
+  contentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
   pressed: {
     opacity: 0.88,

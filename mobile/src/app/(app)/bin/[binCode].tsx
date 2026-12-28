@@ -1,17 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { SkeletonCard } from "@/components/vastra/Skeleton";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { fetchBinByCodeRequest } from "@/services/api";
 import type { BinType } from "@/types/bin";
@@ -74,11 +68,12 @@ export default function BinDetailsScreen() {
     }
   }
 
-  if (loading) {
+  if (loading && !bin) {
     return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Loading bin details...</Text>
+      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
+        <View style={styles.content}>
+          <SkeletonCard lines={5} />
+        </View>
       </SafeAreaView>
     );
   }
@@ -86,11 +81,14 @@ export default function BinDetailsScreen() {
   if (error || !bin) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Couldn&apos;t load bin</Text>
-          <Text style={styles.errorMessage}>{error ?? "Bin not found."}</Text>
-          <Button label="Retry" onPress={loadBin} />
-        </Card>
+        <StateCard
+          icon="wifiOff"
+          tone="error"
+          title="Couldn't load bin"
+          message={error ?? "Bin not found."}
+          actionLabel="Retry"
+          onAction={loadBin}
+        />
       </SafeAreaView>
     );
   }

@@ -3,8 +3,9 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppIcon } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
-import { Card } from "@/components/vastra/Card";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors } from "@/constants/vastraTheme";
 import { parseBinQrPayload } from "@/utils/qr";
 
@@ -61,20 +62,16 @@ export default function ScanScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.card}>
-          <Text style={styles.icon}>📷</Text>
-          <Text style={styles.title}>Camera access required</Text>
-          <Text style={styles.description}>
-            Donations are verified by scanning the QR code on a Vastra bin. Please allow camera
-            access to continue.
-          </Text>
-
-          {permission.canAskAgain ? (
-            <Button label="Allow Camera" onPress={() => void requestPermission()} />
-          ) : (
-            <Button label="Open Settings" onPress={() => void Linking.openSettings()} />
-          )}
-        </Card>
+        <StateCard
+          icon="camera"
+          title="Camera access required"
+          message="Donations are verified by scanning the QR code on a Vastra bin. Please allow camera access to continue."
+          actionLabel={permission.canAskAgain ? "Allow Camera" : "Open Settings"}
+          actionIcon={permission.canAskAgain ? "camera" : undefined}
+          onAction={() =>
+            permission.canAskAgain ? void requestPermission() : void Linking.openSettings()
+          }
+        />
       </SafeAreaView>
     );
   }
@@ -99,9 +96,12 @@ export default function ScanScreen() {
 
       {scanError ? (
         <View style={styles.errorPanel}>
-          <Text style={styles.errorTitle}>Invalid QR code</Text>
+          <View style={styles.errorTitleRow}>
+            <AppIcon name="error" size={18} color={colors.danger} />
+            <Text style={styles.errorTitle}>Invalid QR code</Text>
+          </View>
           <Text style={styles.errorMessage}>{scanError}</Text>
-          <Button label="Scan Again" onPress={handleScanAgain} />
+          <Button label="Scan Again" icon="scan" onPress={handleScanAgain} />
         </View>
       ) : (
         <View style={styles.hintPanel}>
@@ -209,11 +209,16 @@ const styles = StyleSheet.create({
     borderTopColor: colors.dangerBorder,
     alignItems: "center",
   },
+  errorTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
   errorTitle: {
     fontSize: 17,
     fontWeight: "700",
     color: colors.danger,
-    marginBottom: 6,
   },
   errorMessage: {
     fontSize: 14,

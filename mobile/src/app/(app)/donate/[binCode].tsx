@@ -2,7 +2,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,9 +12,12 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
+import { StateCard } from "@/components/vastra/StateCard";
 import { colors, radius } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { queryClient } from "@/lib/queryClient";
@@ -106,11 +108,12 @@ export default function DonateScreen() {
     });
   }
 
-  if (loadingBin) {
+  if (loadingBin && !bin) {
     return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.loadingText}>Verifying bin...</Text>
+      <SafeAreaView style={styles.safe} edges={["bottom", "left", "right"]}>
+        <View style={styles.content}>
+          <SkeletonCard lines={4} />
+        </View>
       </SafeAreaView>
     );
   }
@@ -126,14 +129,19 @@ export default function DonateScreen() {
 
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <Card style={styles.centeredCard}>
-          <Text style={styles.errorTitle}>Bin verification failed</Text>
-          <Text style={styles.subtitleCenter}>{message}</Text>
-          <Button label="Retry" onPress={() => void refetchBin()} />
-          <Pressable style={styles.secondaryLink} onPress={() => router.back()}>
-            <Text style={styles.secondaryLinkText}>Back to Scanner</Text>
-          </Pressable>
-        </Card>
+        <StateCard
+          icon="error"
+          tone="error"
+          title="Bin verification failed"
+          message={message}
+          actionLabel="Retry"
+          onAction={() => void refetchBin()}
+          secondaryAction={
+            <Pressable style={styles.secondaryLink} onPress={() => router.back()}>
+              <Text style={styles.secondaryLinkText}>Back to Scanner</Text>
+            </Pressable>
+          }
+        />
       </SafeAreaView>
     );
   }
@@ -142,7 +150,9 @@ export default function DonateScreen() {
     return (
       <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
         <Card style={styles.centeredCard}>
-          <Text style={styles.successIcon}>✅</Text>
+          <View style={styles.successIconWrap}>
+            <AppIcon name="checkCircle" size={44} color={colors.primary} />
+          </View>
           <Text style={styles.titleCenter}>Donation recorded!</Text>
           <Text style={styles.subtitleCenter}>
             Thank you for donating at {bin.name} ({bin.bin_code}).
@@ -157,9 +167,12 @@ export default function DonateScreen() {
             <View style={styles.badgesBox}>
               <Text style={styles.badgesTitle}>New badge(s) unlocked!</Text>
               {result.newBadges.map((badge) => (
-                <Text key={badge.key} style={styles.badgeItem}>
-                  {badge.icon} {badge.name} ({badge.min_kg} kg)
-                </Text>
+                <View key={badge.key} style={styles.badgeRow}>
+                  <AppIcon name={getBadgeIconName(badge.key)} size={16} color={colors.accentText} />
+                  <Text style={styles.badgeItem}>
+                    {badge.name} ({badge.min_kg} kg)
+                  </Text>
+                </View>
               ))}
             </View>
           ) : null}
@@ -344,10 +357,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
-  successIcon: {
-    fontSize: 42,
-    textAlign: "center",
+  successIconWrap: {
+    alignItems: "center",
     marginBottom: 8,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
   },
   statsRow: {
     flexDirection: "row",

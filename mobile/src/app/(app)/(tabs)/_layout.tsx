@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import { AppIcon } from "@/components/vastra/AppIcon";
 import { colors } from "@/constants/vastraTheme";
 
 export default function AppTabsLayout() {
@@ -24,45 +24,35 @@ export default function AppTabsLayout() {
         options={{
           title: "Home",
           headerTitle: "Vastra",
-          tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>🏠</Text>
-          ),
+          tabBarIcon: ({ color, size }) => <AppIcon name="home" size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="bins"
         options={{
           title: "Bins",
-          tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>🗺️</Text>
-          ),
+          tabBarIcon: ({ color, size }) => <AppIcon name="map" size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="scan"
         options={{
           title: "Scan",
-          tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>📷</Text>
-          ),
+          tabBarIcon: ({ color, size }) => <AppIcon name="scan" size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="impact"
         options={{
           title: "Impact",
-          tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>🏆</Text>
-          ),
+          tabBarIcon: ({ color, size }) => <AppIcon name="trophy" size={size - 1} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ focused }) => (
-            <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.55 }}>👤</Text>
-          ),
+          tabBarIcon: ({ color, size }) => <AppIcon name="profile" size={size - 1} color={color} />,
         }}
       />
     </Tabs>
