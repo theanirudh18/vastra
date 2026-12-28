@@ -3,6 +3,7 @@ import {
   authResponseSchema,
   binSchema,
   binsListSchema,
+  changePasswordResponseSchema,
   impactSchema,
   leaderboardListSchema,
   passwordResetMessageResponseSchema,
@@ -11,6 +12,7 @@ import {
   profileResponseSchema,
   scanResponseSchema,
   updateProfileResponseSchema,
+  type ChangePasswordResponse,
   type ImpactSummary,
   type LeaderboardEntry,
   type PasswordResetMessageResponse,
@@ -222,6 +224,17 @@ export function updateProfileRequest(
   payload: { name: string; email: string }
 ): Promise<UpdateProfileResponse> {
   return apiRequest("/user/me", updateProfileResponseSchema, {
+    method: "PUT",
+    token,
+    body: payload,
+  });
+}
+
+export function changePasswordRequest(
+  token: string,
+  payload: { currentPassword: string; newPassword: string }
+): Promise<ChangePasswordResponse> {
+  return apiRequest("/user/me/password", changePasswordResponseSchema, {
     method: "PUT",
     token,
     body: payload,

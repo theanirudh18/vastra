@@ -43,6 +43,14 @@ export default function AppLayout() {
         }}
       />
       <Stack.Screen
+        name="change-password"
+        options={{
+          ...headerOptions,
+          title: "Change Password",
+          headerBackTitle: "Profile",
+        }}
+      />
+      <Stack.Screen
         name="pickups/index"
         options={{
           ...headerOptions,

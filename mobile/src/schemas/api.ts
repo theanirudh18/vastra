@@ -15,6 +15,7 @@ export const userSchema = z.object({
   email: z.string(),
   points: z.coerce.number().default(0),
   donations: z.coerce.number().default(0),
+  created_at: z.string().optional(),
 });
 
 export const authResponseSchema = z.object({
@@ -26,6 +27,12 @@ export const authResponseSchema = z.object({
 export const passwordResetMessageResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
+});
+
+export const changePasswordResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  token: z.string().min(1),
 });
 
 export const updateProfileResponseSchema = z.object({
@@ -134,6 +141,7 @@ export const impactSchema = z.object({
 });
 
 export type Donation = z.infer<typeof donationSchema>;
+export type ChangePasswordResponse = z.infer<typeof changePasswordResponseSchema>;
 export type PasswordResetMessageResponse = z.infer<typeof passwordResetMessageResponseSchema>;
 export type ScanBadge = z.infer<typeof scanBadgeSchema>;
 export type ScanResponse = z.infer<typeof scanResponseSchema>;

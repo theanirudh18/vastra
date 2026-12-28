@@ -18,6 +18,7 @@ import { useTheme } from "@/context/ThemeContext";
 import type { Donation } from "@/schemas/api";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
+import { formatMemberSince } from "@/utils/account";
 import { formatKg, getBadgeRemainingKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
 import {
   HISTORY_PREVIEW_LIMIT,
@@ -159,6 +160,7 @@ export default function ProfileScreen() {
   }
 
   const profile = meQuery.data?.profile ?? user;
+  const memberSince = formatMemberSince(meQuery.data?.profile?.created_at);
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
@@ -192,6 +194,7 @@ export default function ProfileScreen() {
             <View style={styles.headerInfo}>
               <Text style={styles.name}>{profile?.name ?? "Donor"}</Text>
               <Text style={styles.email}>{profile?.email ?? ""}</Text>
+              {memberSince ? <Text style={styles.memberSince}>{memberSince}</Text> : null}
             </View>
           </View>
 
@@ -201,24 +204,12 @@ export default function ProfileScreen() {
             <StatCard value={String(familiesHelped)} label="Families (est.)" />
           </View>
 
-          <View style={styles.profileActions}>
-            <Button
-              label="Share My Impact"
-              icon="share"
-              variant="primary"
-              onPress={() => setShareModalVisible(true)}
-            />
-            <Button
-              label="Edit Profile"
-              variant="outline"
-              onPress={() => router.push("/(app)/edit-profile")}
-            />
-            <Button
-              label="My Pickup Requests"
-              variant="secondary"
-              onPress={() => router.push("/(app)/pickups")}
-            />
-          </View>
+          <Button
+            label="Share My Impact"
+            icon="share"
+            variant="primary"
+            onPress={() => setShareModalVisible(true)}
+          />
         </Card>
 
         <Card>
@@ -406,7 +397,80 @@ export default function ProfileScreen() {
         </Card>
 
         <Card>
-          <Text style={styles.sectionTitle}>Appearance</Text>
+          <Text style={styles.sectionTitle}>Account & Settings</Text>
+
+          <View style={styles.menuList}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+              onPress={() => router.push("/(app)/edit-profile")}
+            >
+              <View style={styles.menuIconWrap}>
+                <AppIcon name="profile" size={18} color={colors.primaryText} />
+              </View>
+              <Text style={styles.menuLabel}>Edit Profile</Text>
+              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change password"
+              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+              onPress={() => router.push("/(app)/change-password")}
+            >
+              <View style={styles.menuIconWrap}>
+                <AppIcon name="lock" size={18} color={colors.primaryText} />
+              </View>
+              <Text style={styles.menuLabel}>Change Password</Text>
+              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="My pickup requests"
+              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+              onPress={() => router.push("/(app)/pickups")}
+            >
+              <View style={styles.menuIconWrap}>
+                <AppIcon name="shipping" size={18} color={colors.primaryText} />
+              </View>
+              <Text style={styles.menuLabel}>My Pickup Requests</Text>
+              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clothing guide"
+              style={({ pressed }) => [styles.menuRow, pressed && styles.itemPressed]}
+              onPress={() => router.push("/(app)/clothing-guide")}
+            >
+              <View style={styles.menuIconWrap}>
+                <AppIcon name="guide" size={18} color={colors.primaryText} />
+              </View>
+              <Text style={styles.menuLabel}>Clothing Guide</Text>
+              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              style={({ pressed }) => [
+                styles.menuRow,
+                styles.menuRowLast,
+                pressed && styles.itemPressed,
+              ]}
+              onPress={() => router.push("/(app)/notifications")}
+            >
+              <View style={styles.menuIconWrap}>
+                <AppIcon name="bell" size={18} color={colors.primaryText} />
+              </View>
+              <Text style={styles.menuLabel}>Notifications</Text>
+              <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+            </Pressable>
+          </View>
+
+          <Text style={styles.subSettingLabel}>Appearance</Text>
           <View style={styles.themeRow} accessibilityRole="radiogroup">
             {THEME_OPTIONS.map((opt) => {
               const selected = themeMode === opt.mode;
@@ -538,13 +602,56 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       marginTop: 2,
     },
+    memberSince: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.primaryText,
+      marginTop: 3,
+    },
     statsRow: {
       flexDirection: "row",
       gap: 8,
       marginBottom: 14,
     },
-    profileActions: {
-      gap: 10,
+    menuList: {
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+      marginBottom: 14,
+    },
+    menuRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      backgroundColor: colors.background,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    menuRowLast: {
+      borderBottomWidth: 0,
+    },
+    menuIconWrap: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    menuLabel: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: "600",
+      color: colors.text,
+    },
+    subSettingLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      marginBottom: 8,
     },
     sectionTitle: {
       fontSize: 18,
