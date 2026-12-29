@@ -92,6 +92,15 @@ export function getTrustProxySetting() {
   return raw;
 }
 
+export function getDbSslConfig() {
+  const sslRaw = (process.env.DB_SSL || "").trim().toLowerCase();
+  const sslEnabled = sslRaw === "true" || sslRaw === "1" || sslRaw === "required";
+  if (!sslEnabled) return undefined;
+  const rejectUnauthorized =
+    (process.env.DB_SSL_REJECT_UNAUTHORIZED || "true").trim().toLowerCase() !== "false";
+  return { rejectUnauthorized };
+}
+
 export function getCorsOrigins() {
   const raw = (process.env.CORS_ORIGINS || "").trim();
   if (raw) {

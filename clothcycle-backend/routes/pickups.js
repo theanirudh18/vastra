@@ -1,5 +1,5 @@
 import express from "express";
-import { db } from "../config/db.js";
+import { db, withReadCommittedTransaction } from "../config/db.js";
 import { getPickupLimits } from "../config/constants.js";
 import { requireAuth } from "../middleware/auth.js";
 import { getKolkataToday, isTodayOrFutureInKolkata, isValidIsoDate } from "../utils/dates.js";
@@ -105,74 +105,57 @@ router.post("/", requireAuth, async (req, res) => {
   }
 
   const normalizedKg = Number(estimatedKg.toFixed(2));
-  let conn;
 
   try {
-    conn = await db.getConnection();
-    await conn.beginTransaction();
+    return await withReadCommittedTransaction(async (conn, { commit, rollback }) => {
+      // Lock the user row so parallel requests cannot bypass the open-request cap.
+      const [userRows] = await conn.query("SELECT id FROM users WHERE id = ? FOR UPDATE", [userId]);
+      if (!userRows.length) {
+        await rollback();
+        return res.status(404).json({ error: "User not found" });
+      }
 
-    // Lock the user row so parallel requests cannot bypass the open-request cap.
-    const [userRows] = await conn.query("SELECT id FROM users WHERE id = ? FOR UPDATE", [userId]);
-    if (!userRows.length) {
-      await conn.rollback();
-      conn.release();
-      conn = null;
-      return res.status(404).json({ error: "User not found" });
-    }
+      const [[openRow]] = await conn.query(
+        `SELECT COUNT(*) AS open_count
+         FROM pickup_requests
+         WHERE user_id = ? AND status IN ('pending', 'scheduled')`,
+        [userId]
+      );
 
-    const [[openRow]] = await conn.query(
-      `SELECT COUNT(*) AS open_count
-       FROM pickup_requests
-       WHERE user_id = ? AND status IN ('pending', 'scheduled')`,
-      [userId]
-    );
+      if (Number(openRow.open_count) >= limits.maxOpen) {
+        await rollback();
+        return res.status(429).json({
+          error: `You already have ${limits.maxOpen} open pickup requests (pending or scheduled). Please wait for one to complete or cancel an open request first.`,
+          reason: "max_open_requests",
+        });
+      }
 
-    if (Number(openRow.open_count) >= limits.maxOpen) {
-      await conn.rollback();
-      conn.release();
-      conn = null;
-      return res.status(429).json({
-        error: `You already have ${limits.maxOpen} open pickup requests (pending or scheduled). Please wait for one to complete or cancel an open request first.`,
-        reason: "max_open_requests",
+      const [insertRes] = await conn.query(
+        `INSERT INTO pickup_requests
+           (user_id, address, phone, estimated_kg, preferred_date, notes, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+        [userId, address, phone, normalizedKg, preferredDate, notes || null]
+      );
+
+      const [createdRows] = await conn.query(
+        `SELECT id, address, phone, estimated_kg,
+                DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
+                notes, status, created_at, updated_at
+         FROM pickup_requests
+         WHERE id = ?`,
+        [insertRes.insertId]
+      );
+
+      await commit();
+
+      return res.status(201).json({
+        success: true,
+        request: formatPickupRow(createdRows[0]),
       });
-    }
-
-    const [insertRes] = await conn.query(
-      `INSERT INTO pickup_requests
-         (user_id, address, phone, estimated_kg, preferred_date, notes, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
-      [userId, address, phone, normalizedKg, preferredDate, notes || null]
-    );
-
-    const [createdRows] = await conn.query(
-      `SELECT id, address, phone, estimated_kg,
-              DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
-              notes, status, created_at, updated_at
-       FROM pickup_requests
-       WHERE id = ?`,
-      [insertRes.insertId]
-    );
-
-    await conn.commit();
-
-    return res.status(201).json({
-      success: true,
-      request: formatPickupRow(createdRows[0]),
     });
   } catch (err) {
-    if (conn) {
-      try {
-        await conn.rollback();
-      } catch (rbErr) {
-        console.error("Rollback error:", rbErr);
-      }
-    }
     console.error("Create pickup error:", err);
     return res.status(500).json({ error: "Database error" });
-  } finally {
-    if (conn) {
-      conn.release();
-    }
   }
 });
 
@@ -185,71 +168,54 @@ router.patch("/:id/cancel", requireAuth, async (req, res) => {
     return res.status(400).json({ error: "Invalid pickup request ID." });
   }
 
-  let conn;
   try {
-    conn = await db.getConnection();
-    await conn.beginTransaction();
+    return await withReadCommittedTransaction(async (conn, { commit, rollback }) => {
+      const [rows] = await conn.query(
+        `SELECT id, address, phone, estimated_kg, preferred_date, notes, status, created_at, updated_at
+         FROM pickup_requests
+         WHERE id = ? AND user_id = ?
+         FOR UPDATE`,
+        [pickupId, userId]
+      );
 
-    const [rows] = await conn.query(
-      `SELECT id, address, phone, estimated_kg, preferred_date, notes, status, created_at, updated_at
-       FROM pickup_requests
-       WHERE id = ? AND user_id = ?
-       FOR UPDATE`,
-      [pickupId, userId]
-    );
+      // Return 404 for both missing and other users' IDs so IDs cannot be probed.
+      if (!rows.length) {
+        await rollback();
+        return res.status(404).json({ error: "Pickup request not found." });
+      }
 
-    // Return 404 for both missing and other users' IDs so IDs cannot be probed.
-    if (!rows.length) {
-      await conn.rollback();
-      conn.release();
-      conn = null;
-      return res.status(404).json({ error: "Pickup request not found." });
-    }
+      const current = rows[0];
+      if (current.status === "completed" || current.status === "cancelled") {
+        await rollback();
+        return res.status(409).json({
+          error: `Cannot cancel a pickup request that is already ${current.status}.`,
+        });
+      }
 
-    const current = rows[0];
-    if (current.status === "completed" || current.status === "cancelled") {
-      await conn.rollback();
-      conn.release();
-      conn = null;
-      return res.status(409).json({
-        error: `Cannot cancel a pickup request that is already ${current.status}.`,
+      await conn.query("UPDATE pickup_requests SET status = 'cancelled' WHERE id = ? AND user_id = ?", [
+        pickupId,
+        userId,
+      ]);
+
+      const [updatedRows] = await conn.query(
+        `SELECT id, address, phone, estimated_kg,
+                DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
+                notes, status, created_at, updated_at
+         FROM pickup_requests
+         WHERE id = ? AND user_id = ?`,
+        [pickupId, userId]
+      );
+
+      await commit();
+
+      return res.json({
+        success: true,
+        request: formatPickupRow(updatedRows[0]),
       });
-    }
-
-    await conn.query("UPDATE pickup_requests SET status = 'cancelled' WHERE id = ? AND user_id = ?", [
-      pickupId,
-      userId,
-    ]);
-
-    const [updatedRows] = await conn.query(
-      `SELECT id, address, phone, estimated_kg,
-              DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
-              notes, status, created_at, updated_at
-       FROM pickup_requests
-       WHERE id = ? AND user_id = ?`,
-      [pickupId, userId]
-    );
-
-    await conn.commit();
-
-    return res.json({
-      success: true,
-      request: formatPickupRow(updatedRows[0]),
     });
   } catch (err) {
-    if (conn) {
-      try {
-        await conn.rollback();
-      } catch (rbErr) {
-        console.error("Rollback error:", rbErr);
-      }
-    }
     console.error("Cancel pickup error:", err);
     return res.status(500).json({ error: "Database error" });
-  } finally {
-    if (conn) {
-      conn.release();
-    }
   }
 });
 

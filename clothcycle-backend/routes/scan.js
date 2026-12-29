@@ -1,5 +1,5 @@
 import express from "express";
-import { db } from "../config/db.js";
+import { db, withReadCommittedTransaction } from "../config/db.js";
 import { getScanLimits } from "../config/constants.js";
 import { requireAuth } from "../middleware/auth.js";
 import { getKolkataDayStartEpochSeconds } from "../utils/dates.js";
@@ -109,177 +109,162 @@ router.post("/", requireAuth, async (req, res) => {
   const normalizedKg = Number(kg.toFixed(2));
   const cooldownSeconds = Math.round(limits.cooldownMinutes * 60);
 
-  let conn;
-  let blockedLog = null;
-
+  let outcome;
   try {
-    conn = await db.getConnection();
-    await conn.beginTransaction();
+    outcome = await withReadCommittedTransaction(async (conn, { commit, rollback }) => {
+      // 4. Lock the user row FIRST so parallel requests serialize per user.
+      const [userRows] = await conn.query(
+        "SELECT id, points, donations FROM users WHERE id = ? FOR UPDATE",
+        [userId]
+      );
+      if (!userRows.length) {
+        await rollback();
+        return { kind: "not_found" };
+      }
 
-    // 4. Lock the user row FIRST so parallel requests serialize per user.
-    const [userRows] = await conn.query(
-      "SELECT id, points, donations FROM users WHERE id = ? FOR UPDATE",
-      [userId]
-    );
-    if (!userRows.length) {
-      await conn.rollback();
-      conn.release();
-      conn = null;
-      return res.status(404).json({ error: "User not found" });
-    }
+      // 5. Enforce per-(user, bin) cooldown using timezone-independent epoch comparison
+      if (cooldownSeconds > 0) {
+        const nowEpoch = Math.floor(Date.now() / 1000);
+        const [lastAtBin] = await conn.query(
+          `SELECT (? - UNIX_TIMESTAMP(created_at)) AS elapsed_sec
+           FROM donations
+           WHERE user_id = ? AND bin_id = ?
+           ORDER BY created_at DESC, id DESC
+           LIMIT 1`,
+          [nowEpoch, userId, bin.id]
+        );
 
-    // 5. Enforce per-(user, bin) cooldown using timezone-independent epoch comparison
-    if (cooldownSeconds > 0) {
-      const nowEpoch = Math.floor(Date.now() / 1000);
-      const [lastAtBin] = await conn.query(
-        `SELECT (? - UNIX_TIMESTAMP(created_at)) AS elapsed_sec
+        if (lastAtBin.length > 0 && lastAtBin[0].elapsed_sec < cooldownSeconds) {
+          const retryAfterSeconds = Math.max(1, cooldownSeconds - lastAtBin[0].elapsed_sec);
+          const retryMinutes = Math.ceil(retryAfterSeconds / 60);
+          await rollback();
+          return { kind: "cooldown", retryAfterSeconds, retryMinutes };
+        }
+      }
+
+      // 6. Enforce per-user daily donation limit across all bins (Asia/Kolkata day boundary)
+      const dayStartEpoch = getKolkataDayStartEpochSeconds();
+      const [[dailyRow]] = await conn.query(
+        `SELECT COUNT(*) AS count_today
          FROM donations
-         WHERE user_id = ? AND bin_id = ?
-         ORDER BY created_at DESC, id DESC
-         LIMIT 1`,
-        [nowEpoch, userId, bin.id]
+         WHERE user_id = ? AND UNIX_TIMESTAMP(created_at) >= ?`,
+        [userId, dayStartEpoch]
       );
 
-      if (lastAtBin.length > 0 && lastAtBin[0].elapsed_sec < cooldownSeconds) {
-        const retryAfterSeconds = Math.max(1, cooldownSeconds - lastAtBin[0].elapsed_sec);
-        const retryMinutes = Math.ceil(retryAfterSeconds / 60);
-        blockedLog = { reason: "cooldown" };
-
-        await conn.rollback();
-        conn.release();
-        conn = null;
-
-        await logScanAttempt({
-          userId,
-          binId: bin.id,
-          qrCode: binCode,
-          success: false,
-          reason: blockedLog.reason,
-        });
-
-        res.set("Retry-After", String(retryAfterSeconds));
-        return res.status(429).json({
-          error: `Cooldown active for this bin. Please wait ${retryMinutes} minute(s) before scanning again.`,
-          reason: "cooldown",
-          retryAfterSeconds,
-        });
+      if (Number(dailyRow.count_today) >= limits.dailyLimit) {
+        await rollback();
+        return { kind: "daily_limit" };
       }
-    }
 
-    // 6. Enforce per-user daily donation limit across all bins (Asia/Kolkata day boundary)
-    const dayStartEpoch = getKolkataDayStartEpochSeconds();
-    const [[dailyRow]] = await conn.query(
-      `SELECT COUNT(*) AS count_today
-       FROM donations
-       WHERE user_id = ? AND UNIX_TIMESTAMP(created_at) >= ?`,
-      [userId, dayStartEpoch]
-    );
+      // 7. Insert donation
+      const pointsEarned = items * 10;
+      const familiesAdded = Math.floor(items / 2);
+      const co2Added = Number((normalizedKg * 20).toFixed(2));
 
-    if (Number(dailyRow.count_today) >= limits.dailyLimit) {
-      blockedLog = { reason: "daily_limit" };
-
-      await conn.rollback();
-      conn.release();
-      conn = null;
-
-      await logScanAttempt({
-        userId,
-        binId: bin.id,
-        qrCode: binCode,
-        success: false,
-        reason: blockedLog.reason,
-      });
-
-      return res.status(429).json({
-        error: `Daily limit reached (${limits.dailyLimit} donations per day across all bins).`,
-        reason: "daily_limit",
-      });
-    }
-
-    // 7. Insert donation
-    const pointsEarned = items * 10;
-    const familiesAdded = Math.floor(items / 2);
-    const co2Added = Number((normalizedKg * 20).toFixed(2));
-
-    await conn.query(
-      "INSERT INTO donations (user_id, bin_id, items, weight_kg, points_earned) VALUES (?, ?, ?, ?, ?)",
-      [userId, bin.id, items, normalizedKg, pointsEarned]
-    );
-
-    // 8. Update user's total points & donation item count
-    await conn.query(
-      "UPDATE users SET points = points + ?, donations = donations + ? WHERE id = ?",
-      [pointsEarned, items, userId]
-    );
-
-    // 9. Update global impact row (safe even if primary key is not 1)
-    await conn.query(
-      "UPDATE impact SET total_kg = total_kg + ?, families_helped = families_helped + ?, co2_saved_kg = co2_saved_kg + ? ORDER BY id ASC LIMIT 1",
-      [normalizedKg, familiesAdded, co2Added]
-    );
-
-    // 10. Compute total donated weight & award newly unlocked weight-based badges
-    const [[weightRow]] = await conn.query(
-      "SELECT COALESCE(SUM(weight_kg), 0) AS total_kg FROM donations WHERE user_id = ?",
-      [userId]
-    );
-    const totalKg = Number(weightRow.total_kg);
-
-    const [eligibleBadges] = await conn.query(
-      `SELECT b.id, b.badge_key, b.name, b.description, b.icon, b.min_kg
-       FROM badges b
-       LEFT JOIN user_badges ub ON ub.badge_id = b.id AND ub.user_id = ?
-       WHERE ub.id IS NULL AND ? >= b.min_kg
-       ORDER BY b.min_kg ASC`,
-      [userId, totalKg]
-    );
-
-    const newBadges = [];
-    for (const badge of eligibleBadges) {
-      const [insertRes] = await conn.query(
-        "INSERT IGNORE INTO user_badges (user_id, badge_id) VALUES (?, ?)",
-        [userId, badge.id]
+      await conn.query(
+        "INSERT INTO donations (user_id, bin_id, items, weight_kg, points_earned) VALUES (?, ?, ?, ?, ?)",
+        [userId, bin.id, items, normalizedKg, pointsEarned]
       );
-      if (insertRes.affectedRows > 0) {
-        newBadges.push({
-          key: badge.badge_key,
-          name: badge.name,
-          description: badge.description,
-          icon: badge.icon,
-          min_kg: Number(badge.min_kg),
-        });
+
+      // 8. Update user's total points & donation item count
+      await conn.query(
+        "UPDATE users SET points = points + ?, donations = donations + ? WHERE id = ?",
+        [pointsEarned, items, userId]
+      );
+
+      // 9. Update global impact row (safe even if primary key is not 1)
+      await conn.query(
+        "UPDATE impact SET total_kg = total_kg + ?, families_helped = families_helped + ?, co2_saved_kg = co2_saved_kg + ? ORDER BY id ASC LIMIT 1",
+        [normalizedKg, familiesAdded, co2Added]
+      );
+
+      // 10. Compute total donated weight & award newly unlocked weight-based badges
+      const [[weightRow]] = await conn.query(
+        "SELECT COALESCE(SUM(weight_kg), 0) AS total_kg FROM donations WHERE user_id = ?",
+        [userId]
+      );
+      const totalKg = Number(weightRow.total_kg);
+
+      const [eligibleBadges] = await conn.query(
+        `SELECT b.id, b.badge_key, b.name, b.description, b.icon, b.min_kg
+         FROM badges b
+         LEFT JOIN user_badges ub ON ub.badge_id = b.id AND ub.user_id = ?
+         WHERE ub.id IS NULL AND ? >= b.min_kg
+         ORDER BY b.min_kg ASC`,
+        [userId, totalKg]
+      );
+
+      const newBadges = [];
+      for (const badge of eligibleBadges) {
+        const [insertRes] = await conn.query(
+          "INSERT IGNORE INTO user_badges (user_id, badge_id) VALUES (?, ?)",
+          [userId, badge.id]
+        );
+        if (insertRes.affectedRows > 0) {
+          newBadges.push({
+            key: badge.badge_key,
+            name: badge.name,
+            description: badge.description,
+            icon: badge.icon,
+            min_kg: Number(badge.min_kg),
+          });
+        }
       }
-    }
 
-    // 11. Log successful scan inside the transaction
-    await conn.query(
-      "INSERT INTO scans (user_id, bin_id, qr_code, success, reason) VALUES (?, ?, ?, 1, 'ok')",
-      [userId, bin.id, binCode]
-    );
+      // 11. Log successful scan inside the transaction
+      await conn.query(
+        "INSERT INTO scans (user_id, bin_id, qr_code, success, reason) VALUES (?, ?, ?, 1, 'ok')",
+        [userId, bin.id, binCode]
+      );
 
-    await conn.commit();
-
-    return res.json({
-      success: true,
-      awardedPoints: pointsEarned,
-      totalKg,
-      newBadges,
+      await commit();
+      return { kind: "ok", awardedPoints: pointsEarned, totalKg, newBadges };
     });
   } catch (err) {
-    if (conn) {
-      try {
-        await conn.rollback();
-      } catch (rbErr) {
-        console.error("Rollback error:", rbErr);
-      }
-    }
     console.error("Scan error:", err);
     return res.status(500).json({ error: "Server error" });
-  } finally {
-    if (conn) {
-      conn.release();
-    }
   }
+
+  if (outcome.kind === "not_found") {
+    return res.status(404).json({ error: "User not found" });
+  }
+
+  if (outcome.kind === "cooldown") {
+    await logScanAttempt({
+      userId,
+      binId: bin.id,
+      qrCode: binCode,
+      success: false,
+      reason: "cooldown",
+    });
+    res.set("Retry-After", String(outcome.retryAfterSeconds));
+    return res.status(429).json({
+      error: `Cooldown active for this bin. Please wait ${outcome.retryMinutes} minute(s) before scanning again.`,
+      reason: "cooldown",
+      retryAfterSeconds: outcome.retryAfterSeconds,
+    });
+  }
+
+  if (outcome.kind === "daily_limit") {
+    await logScanAttempt({
+      userId,
+      binId: bin.id,
+      qrCode: binCode,
+      success: false,
+      reason: "daily_limit",
+    });
+    return res.status(429).json({
+      error: `Daily limit reached (${limits.dailyLimit} donations per day across all bins).`,
+      reason: "daily_limit",
+    });
+  }
+
+  return res.json({
+    success: true,
+    awardedPoints: outcome.awardedPoints,
+    totalKg: outcome.totalKg,
+    newBadges: outcome.newBadges,
+  });
 });
 
 export default router;

@@ -1,6 +1,6 @@
 import "dotenv/config";
 import mysql from "mysql2/promise";
-import { BADGE_REWARDS, WEIGHT_BADGES } from "../config/constants.js";
+import { BADGE_REWARDS, getDbSslConfig, WEIGHT_BADGES } from "../config/constants.js";
 
 const LEGACY_BADGE_NAMES = ["First Donation", "Eco Supporter", "Dedicated Donor"];
 
@@ -60,12 +60,14 @@ async function getForeignKeysForColumn(conn, dbName, table, column) {
 export async function runMigration(dbName = process.env.DB_NAME) {
   if (!dbName) throw new Error("DB_NAME is required");
 
+  const ssl = getDbSslConfig();
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD || "",
     database: dbName,
+    ...(ssl ? { ssl } : {}),
   });
 
   const actions = [];

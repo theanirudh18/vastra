@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import express from "express";
 import jwt from "jsonwebtoken";
 import { getAuthRateLimits } from "../config/constants.js";
-import { db } from "../config/db.js";
+import { db, withReadCommittedTransaction } from "../config/db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createIpRateLimiter } from "../middleware/rateLimit.js";
 
@@ -215,65 +215,54 @@ router.put("/me/password", requireAuth, passwordChangeLimiter, async (req, res) 
     return res.status(400).json({ error: "New password must be different from your current password" });
   }
 
-  let conn;
   try {
-    conn = await db.getConnection();
-    await conn.beginTransaction();
+    return await withReadCommittedTransaction(async (conn, { commit, rollback }) => {
+      const [rows] = await conn.query(
+        "SELECT id, email, password_hash, token_version FROM users WHERE id = ? FOR UPDATE",
+        [userId]
+      );
+      if (!rows.length) {
+        await rollback();
+        return res.status(404).json({ error: "User not found" });
+      }
 
-    const [rows] = await conn.query(
-      "SELECT id, email, password_hash, token_version FROM users WHERE id = ? FOR UPDATE",
-      [userId]
-    );
-    if (!rows.length) {
-      await conn.rollback();
-      return res.status(404).json({ error: "User not found" });
-    }
+      const user = rows[0];
+      const match = await bcrypt.compare(currentPassword, user.password_hash);
+      if (!match) {
+        await rollback();
+        // Return 400 (not 401) so wrong current password does not trigger client logout.
+        return res.status(400).json({ error: "Current password is incorrect" });
+      }
 
-    const user = rows[0];
-    const match = await bcrypt.compare(currentPassword, user.password_hash);
-    if (!match) {
-      await conn.rollback();
-      // Return 400 (not 401) so wrong current password does not trigger client logout.
-      return res.status(400).json({ error: "Current password is incorrect" });
-    }
+      const newHash = await bcrypt.hash(newPassword, 10);
+      const nextVersion = Number(user.token_version ?? 0) + 1;
 
-    const newHash = await bcrypt.hash(newPassword, 10);
-    const nextVersion = Number(user.token_version ?? 0) + 1;
+      await conn.query(
+        "UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?",
+        [newHash, nextVersion, userId]
+      );
+      await conn.query(
+        "UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL",
+        [userId]
+      );
 
-    await conn.query(
-      "UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?",
-      [newHash, nextVersion, userId]
-    );
-    await conn.query(
-      "UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL",
-      [userId]
-    );
+      await commit();
 
-    await conn.commit();
+      const token = jwt.sign(
+        { id: user.id, email: user.email, tv: nextVersion },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d", algorithm: "HS256" }
+      );
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, tv: nextVersion },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d", algorithm: "HS256" }
-    );
-
-    return res.json({
-      success: true,
-      message: "Password updated. Other sessions have been signed out.",
-      token,
+      return res.json({
+        success: true,
+        message: "Password updated. Other sessions have been signed out.",
+        token,
+      });
     });
   } catch (err) {
-    if (conn) {
-      try {
-        await conn.rollback();
-      } catch {
-        // ignore rollback error
-      }
-    }
     console.error("Change password error:", err.message);
     return res.status(500).json({ error: "Server error" });
-  } finally {
-    if (conn) conn.release();
   }
 });
 
