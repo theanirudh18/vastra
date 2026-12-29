@@ -157,9 +157,9 @@ export default function HomeScreen() {
           {badges.length > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="View all badges in profile"
+              accessibilityLabel="View all badges in Impact"
               onPress={() =>
-                router.push({ pathname: "/(app)/(tabs)/profile", params: { tab: "badges" } })
+                router.push({ pathname: "/(app)/(tabs)/impact", params: { tab: "badges" } })
               }
               style={({ pressed }) => [styles.badgeBlock, pressed && styles.pressed]}
             >

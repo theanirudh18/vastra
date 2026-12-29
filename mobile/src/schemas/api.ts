@@ -51,6 +51,15 @@ export const donationSchema = z.object({
   created_at: z.string(),
 });
 
+export const badgeRewardPreviewSchema = z.object({
+  brandName: z.string(),
+  offerTitle: z.string(),
+  description: z.string().default(""),
+  terms: z.string().default("Demo, not redeemable."),
+  isDemo: z.boolean().default(true),
+  claimedAt: z.string().nullable().default(null),
+});
+
 export const badgeSchema = z.object({
   id: z.coerce.number().int(),
   key: z.string(),
@@ -60,6 +69,31 @@ export const badgeSchema = z.object({
   min_kg: z.coerce.number(),
   earned: z.boolean(),
   earned_at: z.string().nullable().default(null),
+  rewardClaimed: z.boolean().optional().default(false),
+  rewardCode: z.string().nullable().optional().default(null),
+  reward: badgeRewardPreviewSchema.nullable().optional().default(null),
+});
+
+export const userRewardSchema = z.object({
+  id: z.coerce.number().int(),
+  badgeKey: z.string(),
+  badgeName: z.string(),
+  brandName: z.string(),
+  offerTitle: z.string(),
+  couponCode: z.string(),
+  isDemo: z.boolean().default(true),
+  terms: z.string().default("Demo, not redeemable."),
+  claimedAt: z.string(),
+});
+
+export const rewardsListResponseSchema = z.object({
+  success: z.boolean(),
+  rewards: z.array(userRewardSchema).default([]),
+});
+
+export const claimRewardResponseSchema = z.object({
+  success: z.boolean(),
+  reward: userRewardSchema,
 });
 
 export const profileResponseSchema = z.object({
@@ -180,3 +214,7 @@ export type PickupStatus = z.infer<typeof pickupStatusSchema>;
 export type PickupRequest = z.infer<typeof pickupSchema>;
 export type PickupsListResponse = z.infer<typeof pickupsListResponseSchema>;
 export type PickupMutationResponse = z.infer<typeof pickupMutationResponseSchema>;
+export type BadgeRewardPreview = z.infer<typeof badgeRewardPreviewSchema>;
+export type UserReward = z.infer<typeof userRewardSchema>;
+export type RewardsListResponse = z.infer<typeof rewardsListResponseSchema>;
+export type ClaimRewardResponse = z.infer<typeof claimRewardResponseSchema>;

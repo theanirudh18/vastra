@@ -45,11 +45,20 @@ router.get("/me", requireAuth, async (req, res) => {
          b.description,
          b.icon,
          b.min_kg,
-         ub.earned_at
+         ub.earned_at,
+         br.brand_name AS reward_brand_name,
+         br.offer_title AS reward_offer_title,
+         br.description AS reward_description,
+         br.terms AS reward_terms,
+         br.is_demo AS reward_is_demo,
+         ur.coupon_code AS reward_coupon_code,
+         ur.claimed_at AS reward_claimed_at
        FROM badges b
        LEFT JOIN user_badges ub ON ub.badge_id = b.id AND ub.user_id = ?
+       LEFT JOIN badge_rewards br ON br.badge_key = b.badge_key
+       LEFT JOIN user_rewards ur ON ur.badge_id = b.id AND ur.user_id = ?
        ORDER BY b.min_kg ASC`,
-      [userId]
+      [userId, userId]
     );
 
     const badges = badgeRows.map((b) => ({
@@ -61,6 +70,18 @@ router.get("/me", requireAuth, async (req, res) => {
       min_kg: Number(b.min_kg),
       earned: b.earned_at !== null,
       earned_at: b.earned_at,
+      rewardClaimed: b.reward_coupon_code !== null,
+      rewardCode: b.reward_coupon_code ?? null,
+      reward: b.reward_brand_name
+        ? {
+            brandName: b.reward_brand_name,
+            offerTitle: b.reward_offer_title,
+            description: b.reward_description || "",
+            terms: b.reward_terms || "Demo, not redeemable.",
+            isDemo: Boolean(b.reward_is_demo),
+            claimedAt: b.reward_claimed_at ?? null,
+          }
+        : null,
     }));
 
     return res.json({

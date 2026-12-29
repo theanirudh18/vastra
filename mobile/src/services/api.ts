@@ -4,20 +4,24 @@ import {
   binSchema,
   binsListSchema,
   changePasswordResponseSchema,
+  claimRewardResponseSchema,
   impactSchema,
   leaderboardListSchema,
   passwordResetMessageResponseSchema,
   pickupMutationResponseSchema,
   pickupsListResponseSchema,
   profileResponseSchema,
+  rewardsListResponseSchema,
   scanResponseSchema,
   updateProfileResponseSchema,
   type ChangePasswordResponse,
+  type ClaimRewardResponse,
   type ImpactSummary,
   type LeaderboardEntry,
   type PasswordResetMessageResponse,
   type PickupMutationResponse,
   type PickupsListResponse,
+  type RewardsListResponse,
   type ScanResponse,
   type UpdateProfileResponse,
 } from "@/schemas/api";
@@ -282,4 +286,19 @@ export function cancelPickupRequest(token: string, id: number): Promise<PickupMu
       token,
     }
   );
+}
+
+export function fetchMyRewardsRequest(token: string): Promise<RewardsListResponse> {
+  return apiRequest("/rewards/mine", rewardsListResponseSchema, {
+    method: "GET",
+    token,
+  });
+}
+
+export function claimRewardRequest(token: string, badgeKey: string): Promise<ClaimRewardResponse> {
+  return apiRequest("/rewards/claim", claimRewardResponseSchema, {
+    method: "POST",
+    token,
+    body: { badgeKey },
+  });
 }

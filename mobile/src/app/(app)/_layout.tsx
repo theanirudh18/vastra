@@ -79,6 +79,13 @@ export default function AppLayout() {
           title: "Notifications",
         }}
       />
+      <Stack.Screen
+        name="rewards"
+        options={{
+          ...headerOptions,
+          title: "My Rewards",
+        }}
+      />
     </Stack>
   );
 }

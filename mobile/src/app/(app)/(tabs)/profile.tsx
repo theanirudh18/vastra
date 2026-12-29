@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
+import { AppIcon } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
 import { DonationReceiptModal } from "@/components/vastra/DonationReceiptModal";
@@ -19,7 +19,7 @@ import type { Donation } from "@/schemas/api";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getToken } from "@/services/token";
 import { formatMemberSince } from "@/utils/account";
-import { formatKg, getBadgeRemainingKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
+import { formatKg, getInitials } from "@/utils/badges";
 import {
   HISTORY_PREVIEW_LIMIT,
   filterAndGroupDonations,
@@ -28,11 +28,10 @@ import {
 } from "@/utils/history";
 import { getFirstName } from "@/utils/shareImpact";
 
-type ProfileTab = "history" | "badges" | "settings";
+type ProfileTab = "history" | "settings";
 
 const PROFILE_TABS: readonly { key: ProfileTab; label: string }[] = [
   { key: "history", label: "History" },
-  { key: "badges", label: "Badges" },
   { key: "settings", label: "Settings" },
 ];
 
@@ -56,11 +55,11 @@ export default function ProfileScreen() {
   const [shareModalVisible, setShareModalVisible] = useState(false);
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
   const [activeTab, setActiveTab] = useState<ProfileTab>(
-    tabParam === "badges" || tabParam === "settings" ? tabParam : "history"
+    tabParam === "settings" ? "settings" : "history"
   );
 
   useEffect(() => {
-    if (tabParam === "badges" || tabParam === "settings" || tabParam === "history") {
+    if (tabParam === "settings" || tabParam === "history") {
       Promise.resolve().then(() => setActiveTab(tabParam));
     }
   }, [tabParam]);
@@ -103,7 +102,6 @@ export default function ProfileScreen() {
   }, [binsQuery.data]);
 
   const history = useMemo(() => meQuery.data?.history ?? [], [meQuery.data?.history]);
-  const badges = useMemo(() => meQuery.data?.badges ?? [], [meQuery.data?.badges]);
   const totalKg = Number(meQuery.data?.totalKg ?? 0);
   const familiesHelped = meQuery.data?.familiesHelped ?? 0;
 
@@ -117,8 +115,6 @@ export default function ProfileScreen() {
       }),
     [history, selectedMonth, showAllHistory]
   );
-
-  const badgeProgress = useMemo(() => getNextBadgeProgress(badges, totalKg), [badges, totalKg]);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -248,104 +244,6 @@ export default function ProfileScreen() {
             );
           })}
         </View>
-
-        {activeTab === "badges" ? (
-          <Card>
-            <Text style={styles.sectionTitle}>Badges</Text>
-            {badges.length === 0 ? (
-              <StateCard
-                bare
-                icon="award"
-                title="No badges available"
-                message="Badges will appear here once configured on the server."
-              />
-            ) : (
-              <>
-                {badgeProgress.nextBadge ? (
-                  <View style={styles.progressCard}>
-                    <View style={styles.progressHeader}>
-                      <View style={styles.progressTitleRow}>
-                        <AppIcon
-                          name={getBadgeIconName(badgeProgress.nextBadge.key)}
-                          size={16}
-                          color={colors.primaryText}
-                        />
-                        <Text style={styles.progressTitle}>
-                          Next: {badgeProgress.nextBadge.name}
-                        </Text>
-                      </View>
-                      <Text style={styles.progressPct}>{badgeProgress.progressPercent}%</Text>
-                    </View>
-                    <View style={styles.progressTrack}>
-                      <View
-                        style={[
-                          styles.progressFill,
-                          { width: `${badgeProgress.progressPercent}%` },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.progressHint}>
-                      {formatKg(badgeProgress.remainingKg)} kg to go ({badgeProgress.earnedCount}/
-                      {badges.length} unlocked)
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={styles.allUnlockedText}>All {badges.length} badges unlocked!</Text>
-                )}
-
-                {badgeProgress.earnedCount === 0 ? (
-                  <Text style={styles.noEarnedHint}>
-                    No badges earned yet — donate at least {formatKg(badges[0]?.min_kg ?? 1)} kg to
-                    unlock your first badge.
-                  </Text>
-                ) : null}
-
-                <View style={styles.badgesGrid}>
-                  {badges.map((badge) => {
-                    const neededKg = getBadgeRemainingKg(badge.min_kg, totalKg);
-                    return (
-                      <View
-                        key={badge.key}
-                        style={[
-                          styles.badgeChip,
-                          badge.earned ? styles.badgeChipEarned : styles.badgeChipLocked,
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.badgeIconCircle,
-                            badge.earned ? styles.badgeIconEarned : styles.badgeIconLocked,
-                          ]}
-                        >
-                          <AppIcon
-                            name={badge.earned ? getBadgeIconName(badge.key) : "lock"}
-                            size={20}
-                            color={badge.earned ? colors.primaryText : colors.textMuted}
-                          />
-                        </View>
-                        <Text
-                          style={[
-                            styles.badgeName,
-                            badge.earned ? styles.badgeNameEarned : styles.badgeNameLocked,
-                          ]}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                        >
-                          {badge.name}
-                        </Text>
-                        <Text style={styles.badgeMinKg}>
-                          {badge.earned
-                            ? `${formatKg(badge.min_kg)} kg`
-                            : `${formatKg(neededKg)} kg to go`}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </Card>
-        ) : null}
 
         {activeTab === "history" ? (
           <Card>
@@ -725,115 +623,8 @@ function createStyles(colors: ThemeColors) {
       color: colors.text,
       marginBottom: 12,
     },
-    progressCard: {
-      backgroundColor: colors.primarySoft,
-      borderRadius: radius.md,
-      padding: 12,
-      marginBottom: 12,
-    },
-    progressHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      marginBottom: 6,
-    },
-    progressTitle: {
-      fontSize: 14,
-      fontWeight: "700",
-      color: colors.text,
-    },
-    progressPct: {
-      fontSize: 14,
-      fontWeight: "700",
-      color: colors.primaryText,
-    },
-    progressTrack: {
-      height: 8,
-      backgroundColor: colors.primarySoftBorder,
-      borderRadius: 4,
-      overflow: "hidden",
-    },
-    progressFill: {
-      height: 8,
-      backgroundColor: colors.accent,
-      borderRadius: 4,
-    },
-    progressHint: {
-      fontSize: 12,
-      color: colors.textSecondary,
-      marginTop: 6,
-    },
-    allUnlockedText: {
-      fontSize: 14,
-      fontWeight: "700",
-      color: colors.primaryText,
-      marginBottom: 12,
-    },
-    noEarnedHint: {
-      fontSize: 13,
-      color: colors.textSecondary,
-      marginBottom: 10,
-      lineHeight: 19,
-    },
-    badgesGrid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    badgeChip: {
-      width: "48%",
-      borderRadius: radius.md,
-      padding: 12,
-      alignItems: "center",
-      borderWidth: 1,
-    },
-    badgeChipEarned: {
-      backgroundColor: colors.primarySoft,
-      borderColor: colors.primaryText,
-    },
-    badgeChipLocked: {
-      backgroundColor: colors.surfaceMuted,
-      borderColor: colors.border,
-      opacity: 0.78,
-    },
     mt10: {
       marginTop: 10,
-    },
-    progressTitleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    badgeIconCircle: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 6,
-    },
-    badgeIconEarned: {
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.primarySoftBorder,
-    },
-    badgeIconLocked: {
-      backgroundColor: colors.skeleton,
-    },
-    badgeName: {
-      fontSize: 14,
-      fontWeight: "700",
-      textAlign: "center",
-    },
-    badgeNameEarned: {
-      color: colors.text,
-    },
-    badgeNameLocked: {
-      color: colors.textSecondary,
-    },
-    badgeMinKg: {
-      fontSize: 12,
-      color: colors.textMuted,
-      marginTop: 2,
     },
     filterRow: {
       gap: 8,

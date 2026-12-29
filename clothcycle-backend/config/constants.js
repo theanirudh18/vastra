@@ -70,3 +70,54 @@ export const WEIGHT_BADGES = [
   { key: "legend", name: "Legend", description: "Donated at least 50 kg of clothes", icon: "🔥", min_kg: 50 },
   { key: "super", name: "Super Donor", description: "Donated at least 100 kg of clothes", icon: "👑", min_kg: 100 },
 ];
+
+export const BADGE_REWARDS = [
+  {
+    badge_key: "beginner",
+    prefix: "BEG",
+    brand_name: "Demo Cafe",
+    offer_title: "10% off any hot drink",
+    description: "Fictional sample reward for reaching the Beginner badge.",
+    terms: "Demo, not redeemable.",
+  },
+  {
+    badge_key: "helper",
+    prefix: "HLP",
+    brand_name: "Sample Threads",
+    offer_title: "₹150 off a cotton tote bag",
+    description: "Fictional sample reward for reaching the Helper badge.",
+    terms: "Demo, not redeemable.",
+  },
+  {
+    badge_key: "supporter",
+    prefix: "SUP",
+    brand_name: "Demo Juice Bar",
+    offer_title: "Free fresh juice with reusable cup",
+    description: "Fictional sample reward for reaching the Supporter badge.",
+    terms: "Demo, not redeemable.",
+  },
+  {
+    badge_key: "hero",
+    prefix: "HRO",
+    brand_name: "Example Footwear",
+    offer_title: "15% off canvas sneakers",
+    description: "Fictional sample reward for reaching the Hero badge.",
+    terms: "Demo, not redeemable.",
+  },
+  {
+    badge_key: "legend",
+    prefix: "LEG",
+    brand_name: "Sample Grocers",
+    offer_title: "₹300 off eco home essentials",
+    description: "Fictional sample reward for reaching the Legend badge.",
+    terms: "Demo, not redeemable.",
+  },
+  {
+    badge_key: "super",
+    prefix: "SPR",
+    brand_name: "Demo Home Store",
+    offer_title: "20% off an organic linen set",
+    description: "Fictional sample reward for reaching the Super Donor badge.",
+    terms: "Demo, not redeemable.",
+  },
+];
