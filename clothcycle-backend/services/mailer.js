@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import nodemailer from "nodemailer";
 
+const BREVO_EMAIL_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+const BREVO_TIMEOUT_MS = 10_000;
+
 let customSender = null;
 let cachedTransporter = null;
 let cachedConfigKey = null;
@@ -12,6 +15,28 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+export function parseMailFrom(rawFrom) {
+  const value = typeof rawFrom === "string" ? rawFrom.trim() : "";
+  if (!value) return null;
+
+  const angleMatch = value.match(/^(.*)<([^<>]+)>$/);
+  if (angleMatch) {
+    const name = angleMatch[1].trim().replace(/^["']|["']$/g, "");
+    const email = angleMatch[2].trim();
+    if (!email || !email.includes("@")) return null;
+    return name ? { name, email } : { email };
+  }
+
+  if (!value.includes("@")) return null;
+  return { email: value };
+}
+
+function getBrevoConfig() {
+  const apiKey = (process.env.BREVO_API_KEY || "").trim();
+  const from = (process.env.MAIL_FROM || "").trim();
+  return { apiKey, from, sender: parseMailFrom(from) };
 }
 
 function getSmtpConfig() {
@@ -26,16 +51,27 @@ function getSmtpConfig() {
   return { host, port, secure, user, pass, from };
 }
 
+export function getMailTransportMode() {
+  const brevo = getBrevoConfig();
+  if (brevo.apiKey && brevo.sender) {
+    return "brevo";
+  }
+  const smtp = getSmtpConfig();
+  if (smtp.host && Number.isFinite(smtp.port) && smtp.user && smtp.pass && smtp.from) {
+    return "smtp";
+  }
+  return "none";
+}
+
 export function isMailConfigured() {
-  const cfg = getSmtpConfig();
-  return Boolean(cfg.host && Number.isFinite(cfg.port) && cfg.user && cfg.pass && cfg.from);
+  return getMailTransportMode() !== "none";
 }
 
 function getTransporter() {
   const cfg = getSmtpConfig();
   if (!cfg.host || !Number.isFinite(cfg.port) || !cfg.user || !cfg.pass || !cfg.from) {
     throw new Error(
-      "SMTP email is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in .env."
+      "Email is not configured. Set BREVO_API_KEY and MAIL_FROM (recommended for production), or SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and MAIL_FROM in .env."
     );
   }
 
@@ -58,6 +94,42 @@ function getTransporter() {
   }
 
   return { transporter: cachedTransporter, from: cfg.from };
+}
+
+async function sendViaBrevo({ to, subject, text, html }) {
+  const cfg = getBrevoConfig();
+  if (!cfg.apiKey || !cfg.sender) {
+    throw new Error("Brevo email is not configured. Set BREVO_API_KEY and a valid MAIL_FROM.");
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), BREVO_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(BREVO_EMAIL_ENDPOINT, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "api-key": cfg.apiKey,
+      },
+      body: JSON.stringify({
+        sender: cfg.sender,
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const bodyText = await res.text().catch(() => "");
+      throw new Error(`Brevo API error (${res.status}): ${bodyText.slice(0, 200)}`);
+    }
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export function setMailSenderForTests(sender) {
@@ -89,6 +161,12 @@ export async function sendPasswordResetEmail({ to, name, code, expiresMinutes })
 
   if (customSender) {
     await customSender({ to, subject, text, html, code, expiresMinutes });
+    return;
+  }
+
+  const mode = getMailTransportMode();
+  if (mode === "brevo") {
+    await sendViaBrevo({ to, subject, text, html });
     return;
   }
 

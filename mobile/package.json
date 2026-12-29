@@ -53,7 +53,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\""
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "eas-build-post-install": "node ./scripts/check-eas-env.mjs"
   },
   "private": true
 }
