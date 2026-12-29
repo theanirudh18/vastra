@@ -94,15 +94,8 @@
                 <input id="login_pass" type="password" placeholder="••••••••" required>
               </div>
 
-              <div class="form-options">
-                <label class="checkbox-label">
-                  <input type="checkbox" id="remember_me">
-                  <span>Remember me</span>
-                </label>
-                <a href="#" class="forgot-link">Forgot password?</a>
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-large btn-animated">Sign In</button>
+              <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-large btn-animated">Sign In</button>
+              <p class="muted" style="margin-top:12px;text-align:center;font-size:13px;">Forgot your password? Reset it from the Vastra mobile app.</p>
             </form>
 
             <!-- Sign Up Form -->
@@ -140,37 +133,8 @@
                 <input id="signup_pass" type="password" placeholder="Enter Your Password" required>
               </div>
 
-              <div class="form-group">
-                <label class="checkbox-label">
-                  <input type="checkbox" required>
-                  <span>I agree to the Terms & Conditions</span>
-                </label>
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-large btn-animated">Create Account</button>
+              <button type="submit" id="signupSubmitBtn" class="btn btn-primary btn-large btn-animated">Create Account</button>
             </form>
-
-            <div class="social-divider">
-              <span>or continue with</span>
-            </div>
-
-            <div class="social-buttons">
-              <button class="social-btn" onclick="alert('Google login coming soon!')">
-                <svg width="20" height="20" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-                Google
-              </button>
-              <button class="social-btn" onclick="alert('Facebook login coming soon!')">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="#1877F2">
-                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-                </svg>
-                Facebook
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -283,7 +247,7 @@
         <!-- CTA Section -->
         <div class="cta-section card--elevate">
           <h2>Ready to Make an Impact?</h2>
-          <p>Join thousands of donors making a difference in their communities</p>
+          <p>Start logging verified clothing donations and tracking your community impact.</p>
           <div class="cta-buttons">
             <button class="btn btn-primary btn-large" onclick="navigateTo('login')">Get Started Free</button>
             <button class="btn btn-ghost btn-large" onclick="navigateTo('about')">Learn More</button>
@@ -400,31 +364,10 @@
 
         <div class="grid-2" style="margin-top:30px">
           <div class="card--panel">
-            <h3>Environmental Impact</h3>
-            <div class="impact-chart">
-              <div class="chart-item">
-                <div class="chart-label">Water Saved</div>
-                <div class="chart-bar">
-                  <div class="chart-fill" style="width:85%">85%</div>
-                </div>
-              </div>
-              <div class="chart-item">
-                <div class="chart-label">Energy Conserved</div>
-                <div class="chart-bar">
-                  <div class="chart-fill" style="width:72%">72%</div>
-                </div>
-              </div>
-              <div class="chart-item">
-                <div class="chart-label">Waste Diverted</div>
-                <div class="chart-bar">
-                  <div class="chart-fill" style="width:94%">94%</div>
-                </div>
-              </div>
-            </div>
-
-            <div style="margin-top:20px;padding:16px;background:rgba(56,181,138,0.1);border-radius:12px;border-left:4px solid var(--green)">
-              <strong>🌱 Did you know?</strong>
-              <p style="margin:8px 0 0;color:var(--muted);font-size:14px">Every kilogram of clothing recycled saves approximately 20kg of CO2 emissions and 6,000 liters of water!</p>
+            <h3>How Estimates Are Calculated</h3>
+            <div style="margin-top:14px;padding:16px;background:rgba(56,181,138,0.1);border-radius:12px;border-left:4px solid var(--green)">
+              <strong>Estimated Impact</strong>
+              <p style="margin:8px 0 0;color:var(--muted);font-size:14px">Families helped is estimated from items donated (1 family per 2 items). CO2 saved is estimated at 20 kg per kg of clothing recycled.</p>
             </div>
           </div>
 
@@ -433,8 +376,8 @@
            
 <div id="topDonorCard" class="top-donor-card" style="margin-bottom:18px">
   <div class="trophy-icon">🏆</div>
-  <h2>Top Donor This Month</h2>
-  <p class="muted small">Highest verified donation (by weight)</p>
+  <h2>Top Donor</h2>
+  <p class="muted small">Highest verified all-time donation (by weight)</p>
   <div id="topDonorDetails"></div>
 </div>
 
@@ -618,12 +561,12 @@
 
             <div class="faq-item">
               <strong>How do eco-points work?</strong>
-              <p>You earn 10 points per item donated. Points can be redeemed for rewards and unlock special badges.</p>
+              <p>You earn 10 points per item donated and unlock milestone badges by total weight donated. Sample badge rewards in the mobile app are demo-only and not redeemable.</p>
             </div>
 
             <div class="faq-item">
-              <strong>Is my donation tax-deductible?</strong>
-              <p>Yes! We provide donation receipts for tax purposes. Check your profile for your donation history.</p>
+              <strong>Are donations tax-deductible?</strong>
+              <p>No. Donation history summaries shown in Vastra are for personal tracking only and are not official tax receipts.</p>
             </div>
 
             <div class="faq-item">
@@ -637,13 +580,8 @@
             
             <div class="contact-info">
               <div class="contact-item">
-                <strong>📞 Phone</strong>
-                <p><a href="tel:+1234567890">+1 (234) 567-890</a></p>
-              </div>
-
-              <div class="contact-item">
-                <strong>🕒 Hours</strong>
-                <p>Monday - Friday: 9:00 AM - 6:00 PM<br>Saturday: 10:00 AM - 4:00 PM</p>
+                <strong>Note</strong>
+                <p>Messages submitted below are demo-only and are not emailed yet.</p>
               </div>
             </div>
 
@@ -665,8 +603,8 @@
   <!-- FOOTER -->
   <footer class="footer">
     <div class="wrap footer-inner">
-      <div><strong>Vastra</strong> © 2025 — Donate with purpose</div>
-      <div class="muted">Designed: B-SIMPLE gradient · Prototype UI</div>
+      <div><strong>Vastra</strong> © 2026 — Donate with purpose</div>
+      <div class="muted">Community clothing donation platform</div>
     </div>
   </footer>
 
