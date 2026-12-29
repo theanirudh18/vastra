@@ -229,8 +229,11 @@ export default function HomeScreen() {
             onPress={() => router.push("/(app)/pickups")}
             style={({ pressed }) => [styles.shortcutTile, pressed && styles.pressed]}
           >
-            <View style={styles.shortcutIcon}>
-              <AppIcon name="shipping" size={20} color={colors.primaryText} />
+            <View style={styles.shortcutTopRow}>
+              <View style={styles.shortcutIcon}>
+                <AppIcon name="shipping" size={20} color={colors.primaryText} />
+              </View>
+              <AppIcon name="chevronRight" size={18} color={colors.textMuted} />
             </View>
             <Text style={styles.shortcutTitle}>Request Pickup</Text>
             <Text style={styles.shortcutSubtitle}>10 kg or more</Text>
@@ -242,8 +245,11 @@ export default function HomeScreen() {
             onPress={() => router.push("/(app)/clothing-guide")}
             style={({ pressed }) => [styles.shortcutTile, pressed && styles.pressed]}
           >
-            <View style={styles.shortcutIcon}>
-              <AppIcon name="guide" size={20} color={colors.primaryText} />
+            <View style={styles.shortcutTopRow}>
+              <View style={styles.shortcutIcon}>
+                <AppIcon name="guide" size={20} color={colors.primaryText} />
+              </View>
+              <AppIcon name="chevronRight" size={18} color={colors.textMuted} />
             </View>
             <Text style={styles.shortcutTitle}>Clothing Guide</Text>
             <Text style={styles.shortcutSubtitle}>What to donate</Text>
@@ -382,22 +388,21 @@ function createStyles(colors: ThemeColors) {
       marginTop: 2,
     },
     pointsPill: {
-      backgroundColor: colors.accent,
-      borderRadius: radius.md,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      alignItems: "center",
-      minWidth: 70,
+      alignItems: "flex-end",
+      minWidth: 64,
     },
     pointsValue: {
-      fontSize: 20,
+      fontSize: 26,
       fontWeight: "800",
-      color: colors.onAccent,
+      color: colors.accentBright,
+      lineHeight: 28,
     },
     pointsLabel: {
       fontSize: 11,
       fontWeight: "700",
-      color: colors.onAccent,
+      color: colors.primaryMint,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
     },
     badgeBlock: {
       marginTop: 16,
@@ -481,6 +486,12 @@ function createStyles(colors: ThemeColors) {
       padding: 14,
       gap: 4,
     },
+    shortcutTopRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      marginBottom: 4,
+    },
     shortcutIcon: {
       width: 38,
       height: 38,
@@ -488,7 +499,6 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.primarySoft,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: 4,
     },
     shortcutTitle: {
       fontSize: 14,

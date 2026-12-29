@@ -204,16 +204,9 @@ export default function PickupsListScreen() {
       <Card style={styles.itemCard}>
         <View style={styles.cardTop}>
           <Text style={styles.kgText}>{Number(item.estimated_kg).toFixed(2)} kg</Text>
-          <View
-            style={[
-              styles.statusPill,
-              { backgroundColor: palette.bg, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.statusText, { color: palette.text }]}>
-              {item.status.toUpperCase()}
-            </Text>
-          </View>
+          <Text style={[styles.statusText, { color: palette.text }]}>
+            {item.status.toUpperCase()}
+          </Text>
         </View>
         <Text style={styles.address}>{item.address}</Text>
         <Text style={styles.meta}>
@@ -342,15 +335,10 @@ function createStyles(colors: ThemeColors) {
       fontWeight: "700",
       color: colors.text,
     },
-    statusPill: {
-      paddingHorizontal: 9,
-      paddingVertical: 3,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-    },
     statusText: {
       fontSize: 11,
-      fontWeight: "700",
+      fontWeight: "800",
+      letterSpacing: 0.6,
     },
     address: {
       fontSize: 14,
@@ -415,17 +403,15 @@ function createStyles(colors: ThemeColors) {
       color: colors.primaryText,
     },
     cancelledBar: {
-      marginTop: 10,
-      paddingVertical: 6,
-      paddingHorizontal: 10,
-      borderRadius: radius.sm,
-      backgroundColor: colors.surfaceMuted,
-      alignSelf: "flex-start",
+      marginTop: 12,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
     cancelledText: {
       fontSize: 12,
       fontWeight: "600",
-      color: colors.textSecondary,
+      color: colors.textMuted,
     },
   });
 }

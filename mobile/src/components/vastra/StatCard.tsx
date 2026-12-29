@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import type { ThemeColors } from "@/constants/vastraTheme";
 import { useTheme } from "@/context/ThemeContext";
 
 interface StatCardProps {
@@ -15,7 +15,7 @@ export function StatCard({ value, label, accent = false, style }: StatCardProps)
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={[styles.box, accent && styles.boxAccent, style]}>
+    <View style={[styles.container, style]}>
       <Text style={[styles.value, accent && styles.valueAccent]} numberOfLines={1}>
         {value}
       </Text>
@@ -28,20 +28,12 @@ export function StatCard({ value, label, accent = false, style }: StatCardProps)
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    box: {
+    container: {
       flex: 1,
-      backgroundColor: colors.surfaceMuted,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      paddingVertical: 14,
-      paddingHorizontal: 8,
+      paddingVertical: 8,
+      paddingHorizontal: 6,
       alignItems: "center",
       justifyContent: "center",
-    },
-    boxAccent: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accentBorder,
     },
     value: {
       fontSize: 20,
@@ -55,7 +47,7 @@ function createStyles(colors: ThemeColors) {
       fontSize: 11,
       fontWeight: "600",
       color: colors.textSecondary,
-      marginTop: 4,
+      marginTop: 3,
       textAlign: "center",
       lineHeight: 14,
     },

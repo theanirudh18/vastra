@@ -58,13 +58,7 @@ export function LeaderboardPodium({ items, currentUserId }: LeaderboardPodiumPro
               {entry.name}
             </Text>
 
-            {isMe ? (
-              <View style={styles.youPill}>
-                <Text style={styles.youPillText}>You</Text>
-              </View>
-            ) : (
-              <View style={styles.youPlaceholder} />
-            )}
+            <Text style={styles.youText}>{isMe ? "You" : " "}</Text>
 
             <Text style={styles.kg}>{formatKg(Number(entry.total_kg))} kg</Text>
 
@@ -157,22 +151,11 @@ function createStyles(colors: ThemeColors) {
       fontWeight: "800",
       color: colors.primaryText,
     },
-    youPill: {
-      backgroundColor: colors.accent,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: radius.pill,
-      marginTop: 2,
-      marginBottom: 4,
-    },
-    youPillText: {
-      fontSize: 10,
+    youText: {
+      fontSize: 11,
       fontWeight: "800",
-      color: colors.onAccent,
-    },
-    youPlaceholder: {
-      height: 20,
-      marginTop: 2,
+      color: colors.accentText,
+      marginTop: 1,
       marginBottom: 4,
     },
     kg: {

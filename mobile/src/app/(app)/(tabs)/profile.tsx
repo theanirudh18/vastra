@@ -214,7 +214,9 @@ export default function ProfileScreen() {
 
           <View style={styles.statsRow}>
             <StatCard value={String(profile?.points ?? 0)} label="Points" accent />
+            <View style={styles.statDivider} />
             <StatCard value={formatKg(totalKg)} label="kg donated" />
+            <View style={styles.statDivider} />
             <StatCard value={String(familiesHelped)} label="Families (est.)" />
           </View>
 
@@ -547,8 +549,17 @@ function createStyles(colors: ThemeColors) {
     },
     statsRow: {
       flexDirection: "row",
-      gap: 8,
+      alignItems: "center",
+      paddingVertical: 6,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
       marginBottom: 14,
+    },
+    statDivider: {
+      width: 1,
+      height: 34,
+      backgroundColor: colors.border,
     },
     segmentBar: {
       flexDirection: "row",

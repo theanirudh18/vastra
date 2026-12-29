@@ -218,17 +218,16 @@ export default function BinsScreen() {
         ]}
         onPress={() => openBinDetails(bin.bin_code)}
       >
-        <View style={styles.binCardTop}>
-          <Text style={styles.binName}>{bin.name}</Text>
-          <View style={styles.typePill}>
-            <Text style={styles.typePillText}>{TYPE_LABELS[bin.type]}</Text>
+        <View style={styles.binCardRow}>
+          <View style={styles.binCardBody}>
+            <Text style={styles.binName}>{bin.name}</Text>
+            <Text style={styles.binAddress}>{bin.address}</Text>
+            <Text style={styles.binMeta}>
+              {TYPE_LABELS[bin.type]} · Code: {bin.bin_code} · Capacity: {bin.capacity}
+            </Text>
+            {distance ? <Text style={styles.binDistance}>{distance}</Text> : null}
           </View>
-        </View>
-        <Text style={styles.binAddress}>{bin.address}</Text>
-        <View style={styles.binMetaRow}>
-          <Text style={styles.binMeta}>Code: {bin.bin_code}</Text>
-          <Text style={styles.binMeta}>Capacity: {bin.capacity}</Text>
-          {distance ? <Text style={styles.binDistance}>{distance}</Text> : null}
+          <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
         </View>
       </Pressable>
     );
@@ -359,10 +358,7 @@ export default function BinsScreen() {
             {nearestEntry ? (
               <View style={styles.nearestCard}>
                 <View style={styles.nearestTopRow}>
-                  <View style={styles.nearestBadge}>
-                    <AppIcon name="myLocation" size={12} color={colors.onAccent} />
-                    <Text style={styles.nearestBadgeText}>NEAREST BIN</Text>
-                  </View>
+                  <Text style={styles.nearestLabel}>NEAREST BIN</Text>
                   <Text style={styles.nearestDistance}>
                     {formatDistance(nearestEntry.distanceKm)}
                   </Text>
@@ -596,20 +592,11 @@ function createStyles(colors: ThemeColors) {
       alignItems: "center",
       gap: 8,
     },
-    nearestBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      backgroundColor: colors.accent,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: radius.pill,
-    },
-    nearestBadgeText: {
-      fontSize: 10,
+    nearestLabel: {
+      fontSize: 11,
       fontWeight: "800",
-      color: colors.onAccent,
-      letterSpacing: 0.4,
+      color: colors.accentText,
+      letterSpacing: 0.6,
     },
     nearestDistance: {
       fontSize: 13,
@@ -687,49 +674,36 @@ function createStyles(colors: ThemeColors) {
     binCardPressed: {
       opacity: 0.85,
     },
-    binCardTop: {
+    binCardRow: {
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
-      gap: 8,
+      gap: 10,
+    },
+    binCardBody: {
+      flex: 1,
+      minWidth: 0,
     },
     binName: {
-      flex: 1,
       fontSize: 16,
       fontWeight: "700",
       color: colors.text,
     },
-    typePill: {
-      backgroundColor: colors.primarySoft,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-    },
-    typePillText: {
-      color: colors.primaryText,
-      fontSize: 12,
-      fontWeight: "700",
-    },
     binAddress: {
       fontSize: 13,
       color: colors.textSecondary,
-      marginTop: 4,
-    },
-    binMetaRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 12,
-      marginTop: 10,
+      marginTop: 3,
     },
     binMeta: {
       fontSize: 12,
-      color: colors.textSecondary,
+      color: colors.textMuted,
       fontWeight: "600",
+      marginTop: 6,
     },
     binDistance: {
       fontSize: 12,
       color: colors.primaryText,
       fontWeight: "700",
+      marginTop: 4,
     },
     emptyBox: {
       paddingVertical: 32,

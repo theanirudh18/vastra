@@ -7,7 +7,7 @@ import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { type ThemeColors } from "@/constants/vastraTheme";
 import { useTheme } from "@/context/ThemeContext";
 import { fetchBinByCodeRequest } from "@/services/api";
 import type { BinType } from "@/types/bin";
@@ -175,15 +175,11 @@ function createStyles(colors: ThemeColors) {
       padding: 24,
     },
     codeBadge: {
-      alignSelf: "flex-start",
-      backgroundColor: colors.primarySoft,
       color: colors.primaryText,
       fontSize: 12,
-      fontWeight: "700",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-      marginBottom: 10,
+      fontWeight: "800",
+      letterSpacing: 0.8,
+      marginBottom: 6,
     },
     title: {
       fontSize: 22,

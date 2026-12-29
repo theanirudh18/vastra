@@ -304,7 +304,9 @@ export default function ImpactScreen() {
 
               <View style={styles.statsGrid}>
                 <StatCard value={formatKg(Number(impact?.kg ?? 0))} label="kg recycled" />
+                <View style={styles.statDivider} />
                 <StatCard value={String(impact?.families ?? 0)} label="Families helped (est.)" />
+                <View style={styles.statDivider} />
                 <StatCard
                   value={Number(impact?.co2 ?? 0).toFixed(0)}
                   label="CO₂ saved (estimated kg)"
@@ -337,13 +339,21 @@ export default function ImpactScreen() {
                     <Text style={styles.restHeading}>More Contributors</Text>
                   ) : null}
 
-                  {visibleRest.map(({ entry, rank }) => {
+                  {visibleRest.map(({ entry, rank }, idx) => {
                     const isMe = user !== null && entry.id === user.id;
+                    const isLast = idx === visibleRest.length - 1;
                     const kg = Number(entry.total_kg);
                     const widthPercent = Math.min(100, Math.max(0, (kg / maxKg) * 100));
 
                     return (
-                      <View key={entry.id} style={[styles.leaderRow, isMe && styles.leaderRowMe]}>
+                      <View
+                        key={entry.id}
+                        style={[
+                          styles.leaderRow,
+                          !isLast && styles.leaderRowBorder,
+                          isMe && styles.leaderRowMe,
+                        ]}
+                      >
                         <View style={styles.rankBadge}>
                           <Text style={[styles.rankText, isMe && styles.rankTextMe]}>{rank}</Text>
                         </View>
@@ -360,12 +370,8 @@ export default function ImpactScreen() {
                               ellipsizeMode="tail"
                             >
                               {entry.name}
+                              {isMe ? <Text style={styles.youInline}> (You)</Text> : null}
                             </Text>
-                            {isMe ? (
-                              <View style={styles.youPill}>
-                                <Text style={styles.youPillText}>You</Text>
-                              </View>
-                            ) : null}
                           </View>
                           <View style={styles.progressTrack}>
                             <View
@@ -478,10 +484,10 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: 18,
     },
     progressCard: {
-      backgroundColor: colors.primarySoft,
-      borderRadius: radius.md,
-      padding: 12,
+      paddingBottom: 14,
       marginBottom: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
     },
     progressHeader: {
       flexDirection: "row",
@@ -567,7 +573,16 @@ function createStyles(colors: ThemeColors) {
     },
     statsGrid: {
       flexDirection: "row",
-      gap: 8,
+      alignItems: "center",
+      paddingVertical: 6,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+    },
+    statDivider: {
+      width: 1,
+      height: 34,
+      backgroundColor: colors.border,
     },
     footnote: {
       fontSize: 11,
@@ -586,19 +601,18 @@ function createStyles(colors: ThemeColors) {
     leaderRow: {
       flexDirection: "row",
       alignItems: "center",
-      paddingVertical: 10,
-      paddingHorizontal: 10,
-      borderRadius: radius.md,
-      marginBottom: 8,
-      backgroundColor: colors.background,
-      borderWidth: 1,
-      borderColor: colors.border,
+      paddingVertical: 11,
+      paddingHorizontal: 6,
       gap: 10,
     },
+    leaderRowBorder: {
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
     leaderRowMe: {
-      backgroundColor: colors.primarySoft,
-      borderColor: colors.primaryText,
-      borderWidth: 1.5,
+      borderLeftWidth: 3,
+      borderLeftColor: colors.accent,
+      paddingLeft: 9,
     },
     rankBadge: {
       width: 24,
@@ -653,15 +667,9 @@ function createStyles(colors: ThemeColors) {
     leaderNameMe: {
       fontWeight: "700",
     },
-    youPill: {
-      backgroundColor: colors.accent,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: radius.pill,
-    },
-    youPillText: {
-      color: colors.onAccent,
-      fontSize: 10,
+    youInline: {
+      color: colors.accentText,
+      fontSize: 12,
       fontWeight: "800",
     },
     progressTrack: {

@@ -7,7 +7,7 @@ import { Card } from "@/components/vastra/Card";
 import { HexBadge } from "@/components/vastra/HexBadge";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import type { UserReward } from "@/schemas/api";
@@ -85,9 +85,7 @@ export default function MyRewardsScreen() {
           <Text style={styles.codeText} selectable>
             {item.couponCode}
           </Text>
-          <View style={styles.demoPill}>
-            <Text style={styles.demoPillText}>{DEMO_REWARD_NOTICE}</Text>
-          </View>
+          <Text style={styles.demoText}>{DEMO_REWARD_NOTICE}</Text>
         </View>
 
         <Text style={styles.metaText}>
@@ -160,18 +158,11 @@ function createStyles(colors: ThemeColors) {
       paddingBottom: 28,
     },
     noticeBar: {
-      backgroundColor: colors.accentSoft,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-      marginBottom: 4,
+      paddingBottom: 6,
     },
     noticeText: {
       fontSize: 12,
-      fontWeight: "600",
-      color: colors.accentText,
+      color: colors.textSecondary,
       textAlign: "center",
     },
     rewardCard: {
@@ -203,15 +194,12 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
     },
     codeBox: {
-      borderRadius: radius.md,
-      borderWidth: 1.5,
-      borderStyle: "dashed",
-      borderColor: colors.primaryText,
-      backgroundColor: colors.background,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
       paddingVertical: 12,
-      paddingHorizontal: 14,
       alignItems: "center",
-      gap: 6,
+      gap: 4,
     },
     codeText: {
       fontSize: 18,
@@ -219,20 +207,12 @@ function createStyles(colors: ThemeColors) {
       color: colors.text,
       letterSpacing: 1.5,
     },
-    demoPill: {
-      backgroundColor: colors.accentSoft,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: colors.accentBorder,
-      paddingHorizontal: 10,
-      paddingVertical: 3,
-    },
-    demoPillText: {
+    demoText: {
       fontSize: 11,
-      fontWeight: "800",
+      fontWeight: "700",
       color: colors.accentText,
       textTransform: "uppercase",
-      letterSpacing: 0.4,
+      letterSpacing: 0.5,
     },
     metaText: {
       fontSize: 12,
