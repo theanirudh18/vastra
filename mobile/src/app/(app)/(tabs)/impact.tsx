@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
+import { BadgeCarousel } from "@/components/vastra/BadgeCarousel";
+import { BadgeDetailModal } from "@/components/vastra/BadgeDetailModal";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
 import { LeaderboardPodium } from "@/components/vastra/LeaderboardPodium";
@@ -12,18 +15,55 @@ import { StateCard } from "@/components/vastra/StateCard";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
-import { fetchImpactRequest, fetchLeaderboardRequest } from "@/services/api";
-import { formatKg, getInitials } from "@/utils/badges";
+import { queryClient } from "@/lib/queryClient";
+import {
+  ApiError,
+  claimRewardRequest,
+  fetchImpactRequest,
+  fetchLeaderboardRequest,
+  fetchMeRequest,
+} from "@/services/api";
+import { getToken } from "@/services/token";
+import { formatKg, getInitials, getNextBadgeProgress } from "@/utils/badges";
 import { splitLeaderboard } from "@/utils/leaderboard";
+
+type ImpactTab = "badges" | "community";
+
+const IMPACT_TABS: readonly { key: ImpactTab; label: string }[] = [
+  { key: "badges", label: "My Badges" },
+  { key: "community", label: "Community" },
+];
 
 const REST_PREVIEW_LIMIT = 5;
 
 export default function ImpactScreen() {
-  const { user } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const router = useRouter();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const [activeTab, setActiveTab] = useState<ImpactTab>(
+    tabParam === "community" ? "community" : "badges"
+  );
   const [expanded, setExpanded] = useState(false);
+  const [selectedBadgeKey, setSelectedBadgeKey] = useState<string | null>(null);
+  const [rewardError, setRewardError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (tabParam === "badges" || tabParam === "community") {
+      Promise.resolve().then(() => setActiveTab(tabParam));
+    }
+  }, [tabParam]);
+
+  const meQuery = useQuery({
+    queryKey: ["me"],
+    queryFn: async () => {
+      const token = await getToken();
+      if (!token) throw new ApiError("Authentication required", { status: 401 });
+      return fetchMeRequest(token);
+    },
+  });
 
   const impactQuery = useQuery({
     queryKey: ["impact"],
@@ -35,15 +75,47 @@ export default function ImpactScreen() {
     queryFn: fetchLeaderboardRequest,
   });
 
-  const isLoading =
-    (impactQuery.isLoading && !impactQuery.data) ||
-    (leaderboardQuery.isLoading && !leaderboardQuery.data);
-  const isRefreshing = impactQuery.isRefetching || leaderboardQuery.isRefetching;
-  const combinedError = impactQuery.error ?? leaderboardQuery.error;
+  useEffect(() => {
+    if (meQuery.error instanceof ApiError && meQuery.error.status === 401) {
+      void logout();
+    }
+  }, [meQuery.error, logout]);
 
-  function handleRefresh() {
-    void Promise.all([impactQuery.refetch(), leaderboardQuery.refetch()]);
-  }
+  useEffect(() => {
+    if (meQuery.data?.profile) {
+      updateUser(meQuery.data.profile);
+    }
+  }, [meQuery.data?.profile, updateUser]);
+
+  const claimRewardMutation = useMutation({
+    mutationFn: async (badgeKey: string) => {
+      const token = await getToken();
+      if (!token) throw new ApiError("Authentication required", { status: 401 });
+      return claimRewardRequest(token, badgeKey);
+    },
+    onSuccess: async () => {
+      setRewardError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+        queryClient.invalidateQueries({ queryKey: ["rewards"] }),
+      ]);
+    },
+    onError: async (err) => {
+      if (err instanceof ApiError && err.status === 401) {
+        await logout();
+        return;
+      }
+      setRewardError(err instanceof Error ? err.message : "Could not claim reward.");
+    },
+  });
+
+  const badges = useMemo(() => meQuery.data?.badges ?? [], [meQuery.data?.badges]);
+  const totalKg = Number(meQuery.data?.totalKg ?? 0);
+  const badgeProgress = useMemo(() => getNextBadgeProgress(badges, totalKg), [badges, totalKg]);
+  const selectedBadge = useMemo(
+    () => (selectedBadgeKey ? (badges.find((b) => b.key === selectedBadgeKey) ?? null) : null),
+    [badges, selectedBadgeKey]
+  );
 
   const leaders = useMemo(() => leaderboardQuery.data ?? [], [leaderboardQuery.data]);
   const { podiumOrder, rest } = useMemo(() => splitLeaderboard(leaders), [leaders]);
@@ -51,36 +123,16 @@ export default function ImpactScreen() {
   const visibleRest = expanded ? rest : rest.slice(0, REST_PREVIEW_LIMIT);
   const hasMoreRest = rest.length > REST_PREVIEW_LIMIT;
 
-  if (isLoading) {
-    return (
-      <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <SkeletonStatRow />
-          <SkeletonCard lines={4} />
-          <SkeletonCard lines={3} />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
+  const badgesLoading = meQuery.isLoading && !meQuery.data;
+  const communityLoading =
+    (impactQuery.isLoading && !impactQuery.data) ||
+    (leaderboardQuery.isLoading && !leaderboardQuery.data);
+  const isRefreshing =
+    meQuery.isRefetching || impactQuery.isRefetching || leaderboardQuery.isRefetching;
+  const communityError = impactQuery.error ?? leaderboardQuery.error;
 
-  if (combinedError && !impactQuery.data && !leaderboardQuery.data) {
-    const message =
-      combinedError instanceof Error
-        ? combinedError.message
-        : "Can't reach server. Check your Wi-Fi connection and try again.";
-
-    return (
-      <SafeAreaView style={styles.centered} edges={["bottom", "left", "right"]}>
-        <StateCard
-          icon="wifiOff"
-          tone="error"
-          title="Couldn't load impact"
-          message={message}
-          actionLabel="Retry"
-          onAction={handleRefresh}
-        />
-      </SafeAreaView>
-    );
+  function handleRefresh() {
+    void Promise.all([meQuery.refetch(), impactQuery.refetch(), leaderboardQuery.refetch()]);
   }
 
   const impact = impactQuery.data;
@@ -98,115 +150,273 @@ export default function ImpactScreen() {
           />
         }
       >
-        {combinedError ? (
-          <View style={styles.inlineErrorBar}>
-            <Text style={styles.inlineErrorText}>
-              {combinedError instanceof Error ? combinedError.message : "Failed to refresh."}
-            </Text>
-            <Pressable onPress={handleRefresh} accessibilityLabel="Retry loading impact data">
-              <Text style={styles.inlineRetryText}>Retry</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        <View style={styles.segmentBar} accessibilityRole="tablist">
+          {IMPACT_TABS.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                style={[styles.segmentTab, active && styles.segmentTabActive]}
+                onPress={() => setActiveTab(tab.key)}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
-        <Card>
-          <Text style={styles.sectionTitle}>Global Impact</Text>
-          <Text style={styles.sectionSubtitle}>
-            Combined community contributions across all Vastra bins
-          </Text>
-
-          <View style={styles.statsGrid}>
-            <StatCard value={formatKg(Number(impact?.kg ?? 0))} label="kg recycled" />
-            <StatCard value={String(impact?.families ?? 0)} label="Families helped (est.)" />
-            <StatCard
-              value={Number(impact?.co2 ?? 0).toFixed(0)}
-              label="CO₂ saved (estimated kg)"
-              accent
-            />
-          </View>
-
-          <Text style={styles.footnote}>CO₂ saved and families helped are estimates.</Text>
-        </Card>
-
-        <Card>
-          <Text style={styles.sectionTitle}>Community Leaderboard</Text>
-          <Text style={styles.sectionSubtitle}>Ranked by total verified weight donated</Text>
-
-          {leaders.length === 0 ? (
+        {activeTab === "badges" ? (
+          badgesLoading ? (
+            <SkeletonCard lines={4} />
+          ) : meQuery.error && !meQuery.data ? (
             <StateCard
-              bare
-              icon="trophy"
-              title="No donors yet"
-              message="Scan a Vastra bin QR code to record the first donation."
-              actionLabel="Scan Bin QR Code"
-              actionIcon="scan"
-              onAction={() => router.push("/(app)/(tabs)/scan")}
+              icon="wifiOff"
+              tone="error"
+              title="Couldn't load badges"
+              message={
+                meQuery.error instanceof Error
+                  ? meQuery.error.message
+                  : "Can't reach server. Check your Wi-Fi connection and try again."
+              }
+              actionLabel="Retry"
+              onAction={() => void meQuery.refetch()}
             />
           ) : (
-            <>
-              <LeaderboardPodium items={podiumOrder} currentUserId={user?.id ?? null} />
+            <Card padded={false} style={styles.badgesCard}>
+              <View style={styles.badgesHeader}>
+                <Text style={styles.sectionTitle}>My Badges</Text>
+                {badges.length > 0 ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Open my rewards"
+                    onPress={() => router.push("/(app)/rewards")}
+                  >
+                    <Text style={styles.myRewardsLink}>My Rewards</Text>
+                  </Pressable>
+                ) : null}
+              </View>
 
-              {rest.length > 0 ? <Text style={styles.restHeading}>More Contributors</Text> : null}
-
-              {visibleRest.map(({ entry, rank }) => {
-                const isMe = user !== null && entry.id === user.id;
-                const kg = Number(entry.total_kg);
-                const widthPercent = Math.min(100, Math.max(0, (kg / maxKg) * 100));
-
-                return (
-                  <View key={entry.id} style={[styles.leaderRow, isMe && styles.leaderRowMe]}>
-                    <View style={styles.rankBadge}>
-                      <Text style={[styles.rankText, isMe && styles.rankTextMe]}>{rank}</Text>
-                    </View>
-                    <View style={[styles.avatar, isMe && styles.avatarMe]}>
-                      <Text style={[styles.avatarText, isMe && styles.avatarTextMe]}>
-                        {getInitials(entry.name)}
-                      </Text>
-                    </View>
-                    <View style={styles.leaderInfo}>
-                      <View style={styles.nameRow}>
-                        <Text
-                          style={[styles.leaderName, isMe && styles.leaderNameMe]}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                        >
-                          {entry.name}
-                        </Text>
-                        {isMe ? (
-                          <View style={styles.youPill}>
-                            <Text style={styles.youPillText}>You</Text>
+              {badges.length === 0 ? (
+                <View style={styles.badgesPad}>
+                  <StateCard
+                    bare
+                    icon="award"
+                    title="No badges available"
+                    message="Badges will appear here once configured on the server."
+                  />
+                </View>
+              ) : (
+                <>
+                  <View style={styles.badgesPad}>
+                    {badgeProgress.nextBadge ? (
+                      <View style={styles.progressCard}>
+                        <View style={styles.progressHeader}>
+                          <View style={styles.progressTitleRow}>
+                            <AppIcon
+                              name={getBadgeIconName(badgeProgress.nextBadge.key)}
+                              size={16}
+                              color={colors.primaryText}
+                            />
+                            <Text style={styles.progressTitle}>
+                              Next: {badgeProgress.nextBadge.name}
+                            </Text>
                           </View>
-                        ) : null}
+                          <Text style={styles.progressPct}>{badgeProgress.progressPercent}%</Text>
+                        </View>
+                        <View style={styles.badgeProgressTrack}>
+                          <View
+                            style={[
+                              styles.badgeProgressFill,
+                              { width: `${badgeProgress.progressPercent}%` },
+                            ]}
+                          />
+                        </View>
+                        <Text style={styles.progressHint}>
+                          {formatKg(badgeProgress.remainingKg)} kg to go (
+                          {badgeProgress.earnedCount}/{badges.length} unlocked)
+                        </Text>
                       </View>
-                      <View style={styles.progressTrack}>
-                        <View
-                          style={[
-                            styles.progressFill,
-                            isMe && styles.progressFillMe,
-                            { width: `${widthPercent}%` },
-                          ]}
-                        />
-                      </View>
-                    </View>
-                    <Text style={[styles.leaderKg, isMe && styles.leaderKgMe]}>
-                      {formatKg(kg)} kg
-                    </Text>
-                  </View>
-                );
-              })}
+                    ) : (
+                      <Text style={styles.allUnlockedText}>
+                        All {badges.length} badges unlocked!
+                      </Text>
+                    )}
 
-              {hasMoreRest ? (
-                <Button
-                  label={expanded ? "See Less" : "See More"}
-                  variant="outline"
-                  onPress={() => setExpanded((prev) => !prev)}
-                  style={styles.toggleButton}
+                    {badgeProgress.earnedCount === 0 ? (
+                      <Text style={styles.noEarnedHint}>
+                        No badges earned yet — donate at least {formatKg(badges[0]?.min_kg ?? 1)} kg
+                        to unlock your first badge.
+                      </Text>
+                    ) : null}
+                  </View>
+
+                  <BadgeCarousel
+                    badges={badges}
+                    onSelectBadge={(badge) => {
+                      setRewardError(null);
+                      setSelectedBadgeKey(badge.key);
+                    }}
+                  />
+                </>
+              )}
+            </Card>
+          )
+        ) : communityLoading ? (
+          <>
+            <SkeletonStatRow />
+            <SkeletonCard lines={4} />
+          </>
+        ) : communityError && !impactQuery.data && !leaderboardQuery.data ? (
+          <StateCard
+            icon="wifiOff"
+            tone="error"
+            title="Couldn't load impact"
+            message={
+              communityError instanceof Error
+                ? communityError.message
+                : "Can't reach server. Check your Wi-Fi connection and try again."
+            }
+            actionLabel="Retry"
+            onAction={handleRefresh}
+          />
+        ) : (
+          <>
+            {communityError ? (
+              <View style={styles.inlineErrorBar}>
+                <Text style={styles.inlineErrorText}>
+                  {communityError instanceof Error ? communityError.message : "Failed to refresh."}
+                </Text>
+                <Pressable onPress={handleRefresh} accessibilityLabel="Retry loading impact data">
+                  <Text style={styles.inlineRetryText}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            <Card>
+              <Text style={styles.sectionTitle}>Global Impact</Text>
+              <Text style={styles.sectionSubtitle}>
+                Combined community contributions across all Vastra bins
+              </Text>
+
+              <View style={styles.statsGrid}>
+                <StatCard value={formatKg(Number(impact?.kg ?? 0))} label="kg recycled" />
+                <StatCard value={String(impact?.families ?? 0)} label="Families helped (est.)" />
+                <StatCard
+                  value={Number(impact?.co2 ?? 0).toFixed(0)}
+                  label="CO₂ saved (estimated kg)"
+                  accent
                 />
-              ) : null}
-            </>
-          )}
-        </Card>
+              </View>
+
+              <Text style={styles.footnote}>CO₂ saved and families helped are estimates.</Text>
+            </Card>
+
+            <Card>
+              <Text style={styles.sectionTitle}>Community Leaderboard</Text>
+              <Text style={styles.sectionSubtitle}>Ranked by total verified weight donated</Text>
+
+              {leaders.length === 0 ? (
+                <StateCard
+                  bare
+                  icon="trophy"
+                  title="No donors yet"
+                  message="Scan a Vastra bin QR code to record the first donation."
+                  actionLabel="Scan Bin QR Code"
+                  actionIcon="scan"
+                  onAction={() => router.push("/(app)/(tabs)/scan")}
+                />
+              ) : (
+                <>
+                  <LeaderboardPodium items={podiumOrder} currentUserId={user?.id ?? null} />
+
+                  {rest.length > 0 ? (
+                    <Text style={styles.restHeading}>More Contributors</Text>
+                  ) : null}
+
+                  {visibleRest.map(({ entry, rank }) => {
+                    const isMe = user !== null && entry.id === user.id;
+                    const kg = Number(entry.total_kg);
+                    const widthPercent = Math.min(100, Math.max(0, (kg / maxKg) * 100));
+
+                    return (
+                      <View key={entry.id} style={[styles.leaderRow, isMe && styles.leaderRowMe]}>
+                        <View style={styles.rankBadge}>
+                          <Text style={[styles.rankText, isMe && styles.rankTextMe]}>{rank}</Text>
+                        </View>
+                        <View style={[styles.avatar, isMe && styles.avatarMe]}>
+                          <Text style={[styles.avatarText, isMe && styles.avatarTextMe]}>
+                            {getInitials(entry.name)}
+                          </Text>
+                        </View>
+                        <View style={styles.leaderInfo}>
+                          <View style={styles.nameRow}>
+                            <Text
+                              style={[styles.leaderName, isMe && styles.leaderNameMe]}
+                              numberOfLines={1}
+                              ellipsizeMode="tail"
+                            >
+                              {entry.name}
+                            </Text>
+                            {isMe ? (
+                              <View style={styles.youPill}>
+                                <Text style={styles.youPillText}>You</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <View style={styles.progressTrack}>
+                            <View
+                              style={[
+                                styles.progressFill,
+                                isMe && styles.progressFillMe,
+                                { width: `${widthPercent}%` },
+                              ]}
+                            />
+                          </View>
+                        </View>
+                        <Text style={[styles.leaderKg, isMe && styles.leaderKgMe]}>
+                          {formatKg(kg)} kg
+                        </Text>
+                      </View>
+                    );
+                  })}
+
+                  {hasMoreRest ? (
+                    <Button
+                      label={expanded ? "See Less" : "See More"}
+                      variant="outline"
+                      onPress={() => setExpanded((prev) => !prev)}
+                      style={styles.toggleButton}
+                    />
+                  ) : null}
+                </>
+              )}
+            </Card>
+          </>
+        )}
       </ScrollView>
+
+      <BadgeDetailModal
+        visible={selectedBadge !== null}
+        badge={selectedBadge}
+        totalKg={totalKg}
+        claiming={claimRewardMutation.isPending}
+        error={rewardError}
+        onClaim={(badgeKey) => claimRewardMutation.mutate(badgeKey)}
+        onViewRewards={() => {
+          setSelectedBadgeKey(null);
+          setRewardError(null);
+          router.push("/(app)/rewards");
+        }}
+        onClose={() => {
+          if (claimRewardMutation.isPending) return;
+          setSelectedBadgeKey(null);
+          setRewardError(null);
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -222,12 +432,105 @@ function createStyles(colors: ThemeColors) {
       gap: 14,
       paddingBottom: 28,
     },
-    centered: {
+    segmentBar: {
+      flexDirection: "row",
+      backgroundColor: colors.surface,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 4,
+      gap: 4,
+    },
+    segmentTab: {
       flex: 1,
-      justifyContent: "center",
+      paddingVertical: 10,
+      borderRadius: radius.sm,
       alignItems: "center",
-      backgroundColor: colors.background,
-      padding: 24,
+      justifyContent: "center",
+    },
+    segmentTabActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: colors.white,
+    },
+    badgesCard: {
+      paddingVertical: 18,
+    },
+    badgesHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 18,
+      marginBottom: 10,
+    },
+    myRewardsLink: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    badgesPad: {
+      paddingHorizontal: 18,
+    },
+    progressCard: {
+      backgroundColor: colors.primarySoft,
+      borderRadius: radius.md,
+      padding: 12,
+      marginBottom: 10,
+    },
+    progressHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 6,
+    },
+    progressTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    progressTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    progressPct: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    badgeProgressTrack: {
+      height: 8,
+      backgroundColor: colors.primarySoftBorder,
+      borderRadius: 4,
+      overflow: "hidden",
+    },
+    badgeProgressFill: {
+      height: 8,
+      backgroundColor: colors.accent,
+      borderRadius: 4,
+    },
+    progressHint: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 6,
+    },
+    allUnlockedText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.primaryText,
+      marginBottom: 8,
+    },
+    noEarnedHint: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginBottom: 8,
+      lineHeight: 19,
     },
     inlineErrorBar: {
       flexDirection: "row",

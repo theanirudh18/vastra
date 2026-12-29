@@ -160,3 +160,44 @@ CREATE TABLE pickup_requests (
     INDEX idx_pickups_status_date (status, preferred_date),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- ============================
+-- BADGE REWARDS CATALOG (DEMO)
+-- ============================
+CREATE TABLE IF NOT EXISTS badge_rewards (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    badge_key VARCHAR(50) NOT NULL UNIQUE,
+    brand_name VARCHAR(100) NOT NULL,
+    offer_title VARCHAR(160) NOT NULL,
+    description VARCHAR(255) NOT NULL DEFAULT '',
+    terms VARCHAR(255) NOT NULL DEFAULT 'Demo, not redeemable.',
+    is_demo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+INSERT INTO badge_rewards (badge_key, brand_name, offer_title, description, terms, is_demo) VALUES
+('beginner',  'Demo Cafe',        '10% off any hot drink',               'Fictional sample reward for reaching the Beginner badge.',    'Demo, not redeemable.', TRUE),
+('helper',    'Sample Threads',   '₹150 off a cotton tote bag',          'Fictional sample reward for reaching the Helper badge.',      'Demo, not redeemable.', TRUE),
+('supporter', 'Demo Juice Bar',   'Free fresh juice with reusable cup',  'Fictional sample reward for reaching the Supporter badge.',   'Demo, not redeemable.', TRUE),
+('hero',      'Example Footwear', '15% off canvas sneakers',             'Fictional sample reward for reaching the Hero badge.',        'Demo, not redeemable.', TRUE),
+('legend',    'Sample Grocers',   '₹300 off eco home essentials',        'Fictional sample reward for reaching the Legend badge.',      'Demo, not redeemable.', TRUE),
+('super',     'Demo Home Store',  '20% off an organic linen set',        'Fictional sample reward for reaching the Super Donor badge.', 'Demo, not redeemable.', TRUE);
+
+-- ============================
+-- USER REWARDS (ONE PER BADGE)
+-- ============================
+CREATE TABLE IF NOT EXISTS user_rewards (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    badge_id INT NOT NULL,
+    badge_key VARCHAR(50) NOT NULL,
+    brand_name VARCHAR(100) NOT NULL,
+    offer_title VARCHAR(160) NOT NULL,
+    coupon_code VARCHAR(32) NOT NULL UNIQUE,
+    is_demo BOOLEAN NOT NULL DEFAULT TRUE,
+    claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uniq_user_badge_reward (user_id, badge_id),
+    INDEX idx_user_rewards_user_claimed (user_id, claimed_at),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+);

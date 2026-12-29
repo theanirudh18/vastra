@@ -9,6 +9,7 @@ import scanRoutes from "./routes/scan.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import userRoutes from "./routes/user.js";
 import pickupRoutes from "./routes/pickups.js";
+import rewardRoutes from "./routes/rewards.js";
 import {
   getPasswordResetLimits,
   getPickupLimits,
@@ -54,6 +55,7 @@ app.use("/api/scan", scanRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/pickups", pickupRoutes);
+app.use("/api/rewards", rewardRoutes);
 
 app.use("/qr", express.static("qr"));
 

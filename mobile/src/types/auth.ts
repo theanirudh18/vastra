@@ -1,4 +1,4 @@
-import type { Donation } from "@/schemas/api";
+import type { BadgeRewardPreview, Donation } from "@/schemas/api";
 
 export interface User {
   id: number;
@@ -24,6 +24,9 @@ export interface Badge {
   min_kg: number;
   earned: boolean;
   earned_at: string | null;
+  rewardClaimed?: boolean;
+  rewardCode?: string | null;
+  reward?: BadgeRewardPreview | null;
 }
 
 export interface ProfileResponse {

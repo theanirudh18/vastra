@@ -1,6 +1,6 @@
 import "dotenv/config";
 import mysql from "mysql2/promise";
-import { WEIGHT_BADGES } from "../config/constants.js";
+import { BADGE_REWARDS, WEIGHT_BADGES } from "../config/constants.js";
 
 const LEGACY_BADGE_NAMES = ["First Donation", "Eco Supporter", "Dedicated Donor"];
 
@@ -290,6 +290,60 @@ export async function runMigration(dbName = process.env.DB_NAME) {
       )
     `);
     actions.push("Ensured password_resets table exists");
+
+    // 12. Ensure badge_rewards catalog table exists and upsert demo offers
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS badge_rewards (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        badge_key VARCHAR(50) NOT NULL UNIQUE,
+        brand_name VARCHAR(100) NOT NULL,
+        offer_title VARCHAR(160) NOT NULL,
+        description VARCHAR(255) NOT NULL DEFAULT '',
+        terms VARCHAR(255) NOT NULL DEFAULT 'Demo, not redeemable.',
+        is_demo BOOLEAN NOT NULL DEFAULT TRUE
+      )
+    `);
+    for (const reward of BADGE_REWARDS) {
+      await conn.query(
+        `INSERT INTO badge_rewards (badge_key, brand_name, offer_title, description, terms, is_demo)
+         VALUES (?, ?, ?, ?, ?, TRUE)
+         ON DUPLICATE KEY UPDATE
+           brand_name = VALUES(brand_name),
+           offer_title = VALUES(offer_title),
+           description = VALUES(description),
+           terms = VALUES(terms),
+           is_demo = VALUES(is_demo)`,
+        [
+          reward.badge_key,
+          reward.brand_name,
+          reward.offer_title,
+          reward.description,
+          reward.terms,
+        ]
+      );
+    }
+    actions.push(`Upserted ${BADGE_REWARDS.length} demo badge rewards`);
+
+    // 13. Ensure user_rewards table exists (one claim per user per badge)
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS user_rewards (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        badge_id INT NOT NULL,
+        badge_key VARCHAR(50) NOT NULL,
+        brand_name VARCHAR(100) NOT NULL,
+        offer_title VARCHAR(160) NOT NULL,
+        coupon_code VARCHAR(32) NOT NULL UNIQUE,
+        is_demo BOOLEAN NOT NULL DEFAULT TRUE,
+        claimed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+        UNIQUE KEY uniq_user_badge_reward (user_id, badge_id),
+        INDEX idx_user_rewards_user_claimed (user_id, claimed_at),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+      )
+    `);
+    actions.push("Ensured user_rewards table exists");
 
     return { dbName, actions, backfilled, usersChecked: userTotals.length };
   } finally {
