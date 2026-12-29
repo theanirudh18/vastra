@@ -125,10 +125,7 @@ export default function ImpactScreen() {
             />
           </View>
 
-          <Text style={styles.footnote}>
-            CO₂ saved is estimated at 20 kg per kg of clothing recycled; families helped is
-            estimated at floor(items ÷ 2) per donation.
-          </Text>
+          <Text style={styles.footnote}>CO₂ saved and families helped are estimates.</Text>
         </Card>
 
         <Card>

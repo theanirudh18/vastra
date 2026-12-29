@@ -1,5 +1,5 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { PasswordInput, type TextInputRef } from "@/components/vastra/PasswordInput";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useTheme } from "@/context/ThemeContext";
 import { forgotPasswordRequest, resetPasswordRequest } from "@/services/api";
@@ -28,6 +29,9 @@ export default function ResetPasswordScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const codeRef = useRef<TextInputRef | null>(null);
+  const newPasswordRef = useRef<TextInputRef | null>(null);
+  const confirmPasswordRef = useRef<TextInputRef | null>(null);
   const params = useLocalSearchParams<{ email?: string; notice?: string }>();
 
   const [email, setEmail] = useState(typeof params.email === "string" ? params.email : "");
@@ -162,11 +166,15 @@ export default function ResetPasswordScreen() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => codeRef.current?.focus()}
               editable={!submitting && !resending}
             />
 
             <Text style={styles.label}>6-digit code</Text>
             <TextInput
+              ref={codeRef}
               style={[styles.input, styles.codeInput]}
               value={code}
               onChangeText={(text) => setCode(text.replace(/\D/g, "").slice(0, RESET_CODE_LENGTH))}
@@ -174,30 +182,32 @@ export default function ResetPasswordScreen() {
               placeholderTextColor={colors.textMuted}
               keyboardType="number-pad"
               maxLength={RESET_CODE_LENGTH}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => newPasswordRef.current?.focus()}
               editable={!submitting}
             />
 
             <Text style={styles.label}>New password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
+              ref={newPasswordRef}
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="At least 6 characters"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmPasswordRef.current?.focus()}
               editable={!submitting}
             />
 
             <Text style={styles.label}>Confirm new password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
+              ref={confirmPasswordRef}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Re-enter your new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
+              returnKeyType="go"
+              onSubmitEditing={() => void handleReset()}
               editable={!submitting}
             />
 

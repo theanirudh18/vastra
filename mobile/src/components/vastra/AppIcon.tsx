@@ -45,6 +45,8 @@ const ICONS = {
     android: "directions",
     web: "directions",
   },
+  eye: { ios: "eye.fill", android: "visibility", web: "visibility" },
+  eyeOff: { ios: "eye.slash.fill", android: "visibility_off", web: "visibility_off" },
 } as const satisfies Record<string, IconSpec>;
 
 export type AppIconName = keyof typeof ICONS;

@@ -1,10 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,6 +31,7 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [error, setError] = useState<string | null>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   const mutation = useMutation({
     mutationFn: async (payload: { name: string; email: string }) => {
@@ -106,11 +106,15 @@ export default function EditProfileScreen() {
               placeholder="Your name"
               placeholderTextColor={colors.textMuted}
               autoComplete="name"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => emailRef.current?.focus()}
               editable={!mutation.isPending}
             />
 
             <Text style={styles.label}>Email</Text>
             <TextInput
+              ref={emailRef}
               style={styles.input}
               value={email}
               onChangeText={setEmail}
@@ -119,6 +123,8 @@ export default function EditProfileScreen() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
+              returnKeyType="done"
+              onSubmitEditing={handleSave}
               editable={!mutation.isPending}
             />
 
@@ -129,14 +135,6 @@ export default function EditProfileScreen() {
               onPress={handleSave}
               style={styles.saveButton}
             />
-
-            <Pressable
-              style={styles.cancelButton}
-              disabled={mutation.isPending}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </Pressable>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -199,16 +197,6 @@ function createStyles(colors: ThemeColors) {
     },
     saveButton: {
       marginTop: 6,
-    },
-    cancelButton: {
-      marginTop: 12,
-      paddingVertical: 10,
-      alignItems: "center",
-    },
-    cancelButtonText: {
-      color: colors.textSecondary,
-      fontSize: 14,
-      fontWeight: "600",
     },
   });
 }

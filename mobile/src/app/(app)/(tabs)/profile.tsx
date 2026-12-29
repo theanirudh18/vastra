@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -44,6 +44,7 @@ const THEME_OPTIONS: readonly { mode: ThemeMode; label: string }[] = [
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const { user, logout, updateUser } = useAuth();
   const { replayOnboarding } = useOnboarding();
   const { colors, mode: themeMode, setMode: setThemeMode } = useTheme();
@@ -54,7 +55,15 @@ export default function ProfileScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [shareModalVisible, setShareModalVisible] = useState(false);
   const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
-  const [activeTab, setActiveTab] = useState<ProfileTab>("history");
+  const [activeTab, setActiveTab] = useState<ProfileTab>(
+    tabParam === "badges" || tabParam === "settings" ? tabParam : "history"
+  );
+
+  useEffect(() => {
+    if (tabParam === "badges" || tabParam === "settings" || tabParam === "history") {
+      Promise.resolve().then(() => setActiveTab(tabParam));
+    }
+  }, [tabParam]);
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -401,21 +410,21 @@ export default function ProfileScreen() {
                         style={({ pressed }) => [styles.historyItem, pressed && styles.itemPressed]}
                         onPress={() => setSelectedDonation(item)}
                       >
-                        <View style={styles.historyTop}>
-                          <Text style={styles.historyMain}>
-                            {item.items} {item.items === 1 ? "item" : "items"} —{" "}
-                            {Number(item.weight_kg).toFixed(2)} kg
-                          </Text>
-                          <Text style={styles.historyPoints}>+{item.points_earned} pts</Text>
-                        </View>
-                        <Text style={styles.historyMeta}>
-                          {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
-                        </Text>
-                        <View style={styles.historyFooter}>
-                          <Text style={styles.historyDate}>
-                            {formatDonationTimestamp(item.created_at)}
-                          </Text>
-                          <Text style={styles.receiptHint}>View receipt</Text>
+                        <View style={styles.historyCompactRow}>
+                          <View style={styles.historyLeft}>
+                            <Text style={styles.historyMain} numberOfLines={1}>
+                              {item.items} {item.items === 1 ? "item" : "items"} ·{" "}
+                              {formatKg(Number(item.weight_kg))} kg
+                            </Text>
+                            <Text style={styles.historyMeta} numberOfLines={1}>
+                              {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`} ·{" "}
+                              {formatDonationTimestamp(item.created_at)}
+                            </Text>
+                          </View>
+                          <View style={styles.historyRight}>
+                            <Text style={styles.historyPoints}>+{item.points_earned} pts</Text>
+                            <AppIcon name="chevronRight" size={18} color={colors.textMuted} />
+                          </View>
                         </View>
                       </Pressable>
                     ))}
@@ -869,11 +878,20 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
     },
-    historyTop: {
+    historyCompactRow: {
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
-      gap: 8,
+      justifyContent: "space-between",
+      gap: 10,
+    },
+    historyLeft: {
+      flex: 1,
+      minWidth: 0,
+    },
+    historyRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
     },
     historyMain: {
       fontSize: 14,
@@ -886,24 +904,9 @@ function createStyles(colors: ThemeColors) {
       color: colors.accentText,
     },
     historyMeta: {
-      fontSize: 13,
+      fontSize: 12,
       color: colors.textSecondary,
-      marginTop: 3,
-    },
-    historyDate: {
-      fontSize: 12,
-      color: colors.textMuted,
-    },
-    historyFooter: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginTop: 4,
-    },
-    receiptHint: {
-      fontSize: 12,
-      fontWeight: "700",
-      color: colors.primaryText,
+      marginTop: 2,
     },
     itemPressed: {
       opacity: 0.85,

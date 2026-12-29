@@ -18,10 +18,10 @@ describe("theme helpers", () => {
     expect(resolveThemeScheme("system", undefined)).toBe("light");
   });
 
-  it("returns distinct light and dark charcoal-emerald palettes", () => {
+  it("returns distinct minimal neutral-and-green light and dark palettes", () => {
     expect(getThemeColors("light")).toBe(lightColors);
     expect(getThemeColors("dark")).toBe(darkColors);
-    expect(darkColors.background).toBe("#0E1110");
-    expect(lightColors.background).toBe("#FAF7F0");
+    expect(darkColors.background).toBe("#0C0F0E");
+    expect(lightColors.background).toBe("#F7F8F7");
   });
 });

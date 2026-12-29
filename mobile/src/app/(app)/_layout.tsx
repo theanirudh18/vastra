@@ -7,7 +7,7 @@ export default function AppLayout() {
   const headerOptions = {
     headerStyle: {
       backgroundColor: colors.headerBg,
-      borderBottomWidth: 3,
+      borderBottomWidth: 2,
       borderBottomColor: colors.accent,
     },
     headerTintColor: colors.white,

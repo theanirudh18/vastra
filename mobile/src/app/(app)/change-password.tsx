@@ -1,20 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { PasswordInput, type TextInputRef } from "@/components/vastra/PasswordInput";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -27,6 +19,8 @@ export default function ChangePasswordScreen() {
   const { logout } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const newPasswordRef = useRef<TextInputRef | null>(null);
+  const confirmPasswordRef = useRef<TextInputRef | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -111,38 +105,36 @@ export default function ChangePasswordScreen() {
             ) : null}
 
             <Text style={styles.label}>Current password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
               value={currentPassword}
               onChangeText={setCurrentPassword}
               placeholder="Enter current password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => newPasswordRef.current?.focus()}
               editable={!mutation.isPending}
             />
 
             <Text style={styles.label}>New password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
+              ref={newPasswordRef}
               value={newPassword}
               onChangeText={setNewPassword}
               placeholder="At least 6 characters"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => confirmPasswordRef.current?.focus()}
               editable={!mutation.isPending}
             />
 
             <Text style={styles.label}>Confirm new password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
+              ref={confirmPasswordRef}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               placeholder="Re-enter new password"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
+              returnKeyType="go"
+              onSubmitEditing={handleSubmit}
               editable={!mutation.isPending}
             />
 
@@ -153,14 +145,6 @@ export default function ChangePasswordScreen() {
               onPress={handleSubmit}
               style={styles.saveButton}
             />
-
-            <Pressable
-              style={styles.cancelButton}
-              disabled={mutation.isPending}
-              onPress={() => router.back()}
-            >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </Pressable>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -245,29 +229,8 @@ function createStyles(colors: ThemeColors) {
       color: colors.text,
       marginBottom: 6,
     },
-    input: {
-      borderWidth: 1,
-      borderColor: colors.borderStrong,
-      borderRadius: radius.md,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 15,
-      color: colors.text,
-      backgroundColor: colors.background,
-      marginBottom: 14,
-    },
     saveButton: {
       marginTop: 6,
-    },
-    cancelButton: {
-      marginTop: 12,
-      paddingVertical: 10,
-      alignItems: "center",
-    },
-    cancelButtonText: {
-      color: colors.textSecondary,
-      fontSize: 14,
-      fontWeight: "600",
     },
   });
 }

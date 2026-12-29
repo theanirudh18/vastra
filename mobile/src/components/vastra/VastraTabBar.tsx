@@ -16,8 +16,8 @@ const TAB_CONFIG: Record<string, { label: string; icon: AppIconName }> = {
 };
 
 export function VastraTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
 
   return (
     <View style={styles.outerWrap}>
@@ -105,7 +105,9 @@ export function VastraTabBar({ state, descriptors, emitter, navigateToTab, inset
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, isDark: boolean) {
+  const barBorderColor = isDark ? "#2E6A46" : "#5E8B6E";
+
   return StyleSheet.create({
     outerWrap: {
       backgroundColor: colors.background,
@@ -117,10 +119,10 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surface,
       borderTopLeftRadius: 22,
       borderTopRightRadius: 22,
-      borderTopWidth: 1.5,
-      borderLeftWidth: 1,
-      borderRightWidth: 1,
-      borderColor: colors.borderStrong,
+      borderTopWidth: 2,
+      borderLeftWidth: 1.5,
+      borderRightWidth: 1.5,
+      borderColor: barBorderColor,
       paddingTop: 8,
       paddingHorizontal: 6,
       shadowColor: "#000000",
@@ -167,7 +169,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 32,
       backgroundColor: colors.surface,
       borderWidth: 2,
-      borderColor: colors.borderStrong,
+      borderColor: barBorderColor,
       alignItems: "center",
       justifyContent: "center",
       marginTop: -28,

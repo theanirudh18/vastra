@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,7 +20,12 @@ import { useTheme } from "@/context/ThemeContext";
 import { queryClient } from "@/lib/queryClient";
 import { ApiError, createPickupRequest, fetchMyPickupsRequest } from "@/services/api";
 import { getToken } from "@/services/token";
-import { DEFAULT_PICKUP_LIMITS, getKolkataToday, validatePickupInput } from "@/utils/pickup";
+import {
+  DEFAULT_PICKUP_LIMITS,
+  getKolkataDateChipOptions,
+  getKolkataToday,
+  validatePickupInput,
+} from "@/utils/pickup";
 
 export default function NewPickupScreen() {
   const router = useRouter();
@@ -43,6 +49,7 @@ export default function NewPickupScreen() {
   const [phone, setPhone] = useState("");
   const [estimatedKgRaw, setEstimatedKgRaw] = useState(String(minKg));
   const [preferredDate, setPreferredDate] = useState(() => getKolkataToday());
+  const dateChips = useMemo(() => getKolkataDateChipOptions(), []);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -153,6 +160,25 @@ export default function NewPickupScreen() {
             />
 
             <Text style={styles.label}>Preferred date (YYYY-MM-DD, IST)</Text>
+            <View style={styles.dateChipsRow}>
+              {dateChips.map((chip) => {
+                const selected = preferredDate.trim() === chip.dateStr;
+                return (
+                  <Pressable
+                    key={chip.dateStr}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select ${chip.label} (${chip.dateStr})`}
+                    disabled={mutation.isPending}
+                    onPress={() => setPreferredDate(chip.dateStr)}
+                    style={[styles.dateChip, selected && styles.dateChipActive]}
+                  >
+                    <Text style={[styles.dateChipText, selected && styles.dateChipTextActive]}>
+                      {chip.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <TextInput
               style={styles.input}
               value={preferredDate}
@@ -248,6 +274,32 @@ function createStyles(colors: ThemeColors) {
     multiline: {
       minHeight: 74,
       textAlignVertical: "top",
+    },
+    dateChipsRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 10,
+    },
+    dateChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    dateChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    dateChipText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    dateChipTextActive: {
+      color: colors.white,
     },
     submitButton: {
       marginTop: 6,

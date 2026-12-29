@@ -15,6 +15,66 @@ import type { PickupRequest, PickupStatus } from "@/schemas/api";
 import { ApiError, cancelPickupRequest, fetchMyPickupsRequest } from "@/services/api";
 import { getToken } from "@/services/token";
 
+const PROGRESS_STEPS = ["Requested", "Scheduled", "Completed"] as const;
+
+function getCompletedStepIndex(status: PickupStatus): number {
+  if (status === "completed") return 2;
+  if (status === "scheduled") return 1;
+  return 0;
+}
+
+function PickupProgressBar({
+  status,
+  colors,
+  styles,
+}: {
+  status: PickupStatus;
+  colors: ThemeColors;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  if (status === "cancelled") {
+    return (
+      <View style={styles.cancelledBar}>
+        <Text style={styles.cancelledText}>Request cancelled</Text>
+      </View>
+    );
+  }
+
+  const activeIdx = getCompletedStepIndex(status);
+
+  return (
+    <View style={styles.progressWrap} accessibilityLabel={`Status: ${PROGRESS_STEPS[activeIdx]}`}>
+      <View style={styles.progressTrackRow}>
+        {PROGRESS_STEPS.map((label, idx) => {
+          const reached = idx <= activeIdx;
+          const lineFilled = idx < activeIdx;
+          return (
+            <View key={label} style={[styles.progressStep, idx === 2 && styles.progressStepLast]}>
+              <View style={styles.dotLineRow}>
+                <View
+                  style={[
+                    styles.stepDot,
+                    reached && {
+                      backgroundColor: colors.primaryText,
+                      borderColor: colors.primaryText,
+                    },
+                  ]}
+                />
+                {idx < 2 ? (
+                  <View
+                    style={[styles.stepLine, lineFilled && { backgroundColor: colors.primaryText }]}
+                  />
+                ) : null}
+              </View>
+              <Text style={[styles.stepLabel, reached && styles.stepLabelActive]}>{label}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 function getStatusStyle(
   colors: ThemeColors
 ): Record<PickupStatus, { bg: string; border: string; text: string }> {
@@ -160,6 +220,8 @@ export default function PickupsListScreen() {
           Preferred date: {item.preferred_date} · Phone: {item.phone}
         </Text>
         {item.notes ? <Text style={styles.notes}>Notes: {item.notes}</Text> : null}
+
+        <PickupProgressBar status={item.status} colors={colors} styles={styles} />
 
         {canCancel ? (
           <Button
@@ -308,6 +370,62 @@ function createStyles(colors: ThemeColors) {
     },
     cancelButton: {
       marginTop: 12,
+    },
+    progressWrap: {
+      marginTop: 12,
+      marginBottom: 2,
+    },
+    progressTrackRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+    },
+    progressStep: {
+      flex: 1,
+    },
+    progressStepLast: {
+      flex: 0,
+      minWidth: 68,
+    },
+    dotLineRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 4,
+    },
+    stepDot: {
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 2,
+      borderColor: colors.borderStrong,
+    },
+    stepLine: {
+      flex: 1,
+      height: 2,
+      backgroundColor: colors.borderStrong,
+      marginHorizontal: 4,
+    },
+    stepLabel: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.textMuted,
+    },
+    stepLabelActive: {
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    cancelledBar: {
+      marginTop: 10,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceMuted,
+      alignSelf: "flex-start",
+    },
+    cancelledText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.textSecondary,
     },
   });
 }

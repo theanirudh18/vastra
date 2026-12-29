@@ -1,5 +1,5 @@
 import { Link } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { PasswordInput, type TextInputRef } from "@/components/vastra/PasswordInput";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -24,6 +25,8 @@ export default function RegisterScreen() {
   const { register } = useAuth();
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const emailRef = useRef<TextInputRef | null>(null);
+  const passwordRef = useRef<TextInputRef | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -89,11 +92,15 @@ export default function RegisterScreen() {
               placeholder="Your name"
               placeholderTextColor={colors.textMuted}
               autoComplete="name"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => emailRef.current?.focus()}
               editable={!submitting}
             />
 
             <Text style={styles.label}>Email</Text>
             <TextInput
+              ref={emailRef}
               style={styles.input}
               value={email}
               onChangeText={setEmail}
@@ -102,19 +109,21 @@ export default function RegisterScreen() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
               editable={!submitting}
             />
 
             <Text style={styles.label}>Password</Text>
-            <TextInput
-              style={styles.input}
+            <PasswordInput
+              ref={passwordRef}
               value={password}
               onChangeText={setPassword}
               placeholder="At least 6 characters"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
               autoComplete="new-password"
+              returnKeyType="go"
+              onSubmitEditing={() => void handleSubmit()}
               editable={!submitting}
             />
 
