@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import Constants from "expo-constants";
 import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import MapView, { Callout, Marker, type Region } from "react-native-maps";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
+import { MapErrorBoundary } from "@/components/vastra/MapErrorBoundary";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
@@ -33,6 +35,7 @@ import {
   type BinWithDistance,
 } from "@/utils/bins";
 import { buildGoogleMapsDirectionsUrl, formatDistance, type Coordinates } from "@/utils/geo";
+import { shouldShowNativeMap } from "@/utils/mapAvailability";
 
 const FILTERS: { key: BinFilterOption; label: string }[] = [
   { key: "all", label: "All" },
@@ -61,6 +64,10 @@ export default function BinsScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const mapRef = useRef<MapView | null>(null);
+  const showNativeMap = shouldShowNativeMap({
+    executionEnvironment: Constants.executionEnvironment,
+    envOverride: process.env.EXPO_PUBLIC_ENABLE_MAP,
+  });
 
   const {
     data: bins = [],
@@ -260,47 +267,75 @@ export default function BinsScreen() {
     );
   }
 
+  const mapFallback = (
+    <View style={styles.mapFallbackBar}>
+      <AppIcon name="map" size={18} color={colors.primaryText} />
+      <Text style={styles.mapFallbackText}>
+        List view active — tap any bin for details or directions.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sort bins by my location"
+        style={[styles.fallbackLocationBtn, locating && styles.buttonDisabled]}
+        disabled={locating}
+        onPress={() => void handleMyLocation()}
+      >
+        {locating ? (
+          <ActivityIndicator size="small" color={colors.primaryText} />
+        ) : (
+          <AppIcon name="myLocation" size={18} color={colors.primaryText} />
+        )}
+      </Pressable>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
-      <View style={styles.mapWrapper}>
-        <MapView
-          ref={mapRef}
-          style={styles.map}
-          initialRegion={DEFAULT_REGION}
-          showsUserLocation={userCoords !== null}
-          showsMyLocationButton={false}
-        >
-          {mappableBins.map((bin) => (
-            <Marker
-              key={bin.id}
-              coordinate={{ latitude: bin.latitude, longitude: bin.longitude }}
-              pinColor={colors.primary}
+      {showNativeMap ? (
+        <MapErrorBoundary fallback={mapFallback}>
+          <View style={styles.mapWrapper}>
+            <MapView
+              ref={mapRef}
+              style={styles.map}
+              initialRegion={DEFAULT_REGION}
+              showsUserLocation={userCoords !== null}
+              showsMyLocationButton={false}
             >
-              <Callout onPress={() => openBinDetails(bin.bin_code)}>
-                <View style={styles.callout}>
-                  <Text style={styles.calloutTitle}>{bin.name}</Text>
-                  <Text style={styles.calloutAddress}>{bin.address}</Text>
-                  <Text style={styles.calloutAction}>Tap for details</Text>
-                </View>
-              </Callout>
-            </Marker>
-          ))}
-        </MapView>
+              {mappableBins.map((bin) => (
+                <Marker
+                  key={bin.id}
+                  coordinate={{ latitude: bin.latitude, longitude: bin.longitude }}
+                  pinColor={colors.primary}
+                >
+                  <Callout onPress={() => openBinDetails(bin.bin_code)}>
+                    <View style={styles.callout}>
+                      <Text style={styles.calloutTitle}>{bin.name}</Text>
+                      <Text style={styles.calloutAddress}>{bin.address}</Text>
+                      <Text style={styles.calloutAction}>Tap for details</Text>
+                    </View>
+                  </Callout>
+                </Marker>
+              ))}
+            </MapView>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Center map on my location"
-          style={[styles.locationButton, locating && styles.buttonDisabled]}
-          disabled={locating}
-          onPress={() => void handleMyLocation()}
-        >
-          {locating ? (
-            <ActivityIndicator size="small" color={colors.primaryText} />
-          ) : (
-            <AppIcon name="myLocation" size={20} color={colors.primaryText} />
-          )}
-        </Pressable>
-      </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Center map on my location"
+              style={[styles.locationButton, locating && styles.buttonDisabled]}
+              disabled={locating}
+              onPress={() => void handleMyLocation()}
+            >
+              {locating ? (
+                <ActivityIndicator size="small" color={colors.primaryText} />
+              ) : (
+                <AppIcon name="myLocation" size={20} color={colors.primaryText} />
+              )}
+            </Pressable>
+          </View>
+        </MapErrorBoundary>
+      ) : (
+        mapFallback
+      )}
 
       {locationNotice ? (
         <View style={styles.noticeBar}>
@@ -518,6 +553,32 @@ function createStyles(colors: ThemeColors) {
     noticeText: {
       color: colors.accentText,
       fontSize: 13,
+    },
+    mapFallbackBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.primarySoft,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    mapFallbackText: {
+      flex: 1,
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: "600",
+    },
+    fallbackLocationBtn: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
     inlineErrorBar: {
       flexDirection: "row",
