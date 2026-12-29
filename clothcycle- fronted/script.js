@@ -34,7 +34,25 @@ function switchTab(tab) {
       CONFIG & UTILITIES
 ============================== */
 
-const API_BASE = `${location.protocol}//${location.hostname}:5001/api`;
+function resolveApiBase() {
+  const configured =
+    window.VASTRA_API_BASE ||
+    document.querySelector('meta[name="vastra-api-base"]')?.content?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+
+  const isLocalHost =
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1" ||
+    /^192\.168\.\d+\.\d+$/.test(location.hostname) ||
+    /^10\.\d+\.\d+\.\d+$/.test(location.hostname);
+
+  if (isLocalHost) {
+    return `${location.protocol}//${location.hostname}:5001/api`;
+  }
+  return `${location.origin}/api`;
+}
+
+const API_BASE = resolveApiBase();
 
 function safeGet(id) {
   return document.getElementById(id) || null;
@@ -132,7 +150,7 @@ async function handleSignupPage(e) {
 
   const name = safeGet("signup_name").value.trim();
   const email = safeGet("signup_email").value.trim();
-  const password = safeGet("signup_pass").value.trim();
+  const password = safeGet("signup_pass").value;
 
   try {
     const res = await apiFetch("/auth/signup", {
@@ -167,7 +185,7 @@ async function handleSignupPage(e) {
 async function handleLoginPage(e) {
   e.preventDefault();
   const email = safeGet("login_email").value.trim();
-  const password = safeGet("login_pass").value.trim();
+  const password = safeGet("login_pass").value;
 
   try {
     const res = await apiFetch("/auth/login", {
@@ -272,11 +290,6 @@ async function openBinDetails(binCode) {
           Get Directions
         </button>
 
-        <!-- DONATE NOW -->
-        <button class="btn btn-outline" id="donateNowBtn" type="button" style="width:100%; margin-top:12px;">
-          Donate Now
-        </button>
-
         <!-- CANCEL -->
         <button class="btn btn-ghost" id="binCancelBtn" type="button" style="width:100%; margin-top:12px;">
           Cancel
@@ -287,10 +300,6 @@ async function openBinDetails(binCode) {
     document.body.appendChild(modal);
 
     safeGet("binDirectionsBtn").onclick = () => getBinDirections(bin.latitude, bin.longitude);
-    safeGet("donateNowBtn").onclick = () => {
-      closeBinActionModal();
-      openDonateModal(bin);
-    };
     safeGet("binCancelBtn").onclick = closeBinActionModal;
 
   } catch (err) {
@@ -484,9 +493,15 @@ function showScanSuccessModal(binCode) {
   `;
 
   document.body.appendChild(modal);
-  safeGet("proceedToDonateBtn").onclick = () => {
+  safeGet("proceedToDonateBtn").onclick = async () => {
     closeScanModal();
-    openBinDetails(binCode);
+    try {
+      const encoded = encodeURIComponent(binCode);
+      const bin = await apiFetch(`/bins/code/${encoded}`);
+      openDonateModal(bin);
+    } catch (err) {
+      alert("Could not verify scanned bin: " + err.message);
+    }
   };
   safeGet("closeScanModalBtn").onclick = closeScanModal;
 }

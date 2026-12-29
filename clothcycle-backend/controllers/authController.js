@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getPasswordResetLimits } from "../config/constants.js";
 import { db } from "../config/db.js";
+import { createIpRateLimiter, getClientIp } from "../middleware/rateLimit.js";
 import { sendPasswordResetEmail } from "../services/mailer.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,34 +12,32 @@ const GENERIC_FORGOT_MESSAGE =
   "If an account exists for that email, we sent a 6-digit reset code.";
 const INVALID_RESET_CODE_MESSAGE = "Invalid or expired reset code.";
 
-// In-memory sliding-window tracker for forgot-password requests per IP
+// Bounded sliding-window tracker for forgot-password requests per IP
 // (applies equally to existing and non-existent emails to prevent enumeration).
-const ipResetTimestamps = new Map();
+let resetIpLimiter = null;
+let resetIpLimiterKey = "";
+
+function getResetIpLimiter(limits) {
+  const key = `${limits.ipMaxPerWindow}:${limits.windowMinutes}`;
+  if (!resetIpLimiter || resetIpLimiterKey !== key) {
+    resetIpLimiter = createIpRateLimiter({
+      windowMs: limits.windowMinutes * 60_000,
+      maxRequests: limits.ipMaxPerWindow,
+      message: "Too many reset requests. Please try again later.",
+    });
+    resetIpLimiterKey = key;
+  }
+  return resetIpLimiter;
+}
 
 export function clearResetIpRateLimitsForTests() {
-  ipResetTimestamps.clear();
-}
-
-function getClientIp(req) {
-  return String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 64);
-}
-
-function checkAndRecordIpLimit(ip, maxRequests, windowMinutes) {
-  const now = Date.now();
-  const windowMs = windowMinutes * 60_000;
-  const cutoff = now - windowMs;
-  const existing = (ipResetTimestamps.get(ip) || []).filter((ts) => ts > cutoff);
-
-  if (existing.length >= maxRequests) {
-    const oldest = existing[0];
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-    ipResetTimestamps.set(ip, existing);
-    return { allowed: false, retryAfterSeconds };
+  if (resetIpLimiter) {
+    resetIpLimiter.clear();
   }
+}
 
-  existing.push(now);
-  ipResetTimestamps.set(ip, existing);
-  return { allowed: true, retryAfterSeconds: 0 };
+function checkAndRecordIpLimit(ip, limits) {
+  return getResetIpLimiter(limits).checkAndRecord(ip);
 }
 
 function signAuthToken(user) {
@@ -153,7 +152,7 @@ export const login = async (req, res) => {
 export const forgotPassword = async (req, res) => {
   const limits = getPasswordResetLimits();
   const ip = getClientIp(req);
-  const ipCheck = checkAndRecordIpLimit(ip, limits.ipMaxPerWindow, limits.windowMinutes);
+  const ipCheck = checkAndRecordIpLimit(ip, limits);
   if (!ipCheck.allowed) {
     res.set("Retry-After", String(ipCheck.retryAfterSeconds));
     return res.status(429).json({

@@ -1,11 +1,19 @@
 import bcrypt from "bcryptjs";
 import express from "express";
 import jwt from "jsonwebtoken";
+import { getAuthRateLimits } from "../config/constants.js";
 import { db } from "../config/db.js";
 import { requireAuth } from "../middleware/auth.js";
+import { createIpRateLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const authLimits = getAuthRateLimits();
+const passwordChangeLimiter = createIpRateLimiter({
+  windowMs: authLimits.windowMinutes * 60_000,
+  maxRequests: authLimits.passwordChangeIpMax,
+  message: "Too many password change attempts. Please try again later.",
+});
 
 /*
   GET /api/user/me
@@ -147,7 +155,7 @@ router.put("/me", requireAuth, async (req, res) => {
   Changes the authenticated user's password, revokes other sessions via token_version,
   and issues a fresh JWT so the current device stays signed in.
 */
-router.put("/me/password", requireAuth, async (req, res) => {
+router.put("/me/password", requireAuth, passwordChangeLimiter, async (req, res) => {
   const userId = req.user.id;
   const currentPassword =
     typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";

@@ -11,9 +11,11 @@ import userRoutes from "./routes/user.js";
 import pickupRoutes from "./routes/pickups.js";
 import rewardRoutes from "./routes/rewards.js";
 import {
+  getCorsOrigins,
   getPasswordResetLimits,
   getPickupLimits,
   getScanLimits,
+  getTrustProxySetting,
 } from "./config/constants.js";
 
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
@@ -28,20 +30,15 @@ getPasswordResetLimits();
 
 const app = express();
 
+app.set("trust proxy", getTrustProxySetting());
+
 app.use(helmet());
 
 app.use(
   cors({
-    origin: [
-      "http://localhost:5500",
-      "http://localhost:5501",
-      "http://localhost:5502",
-      "http://127.0.0.1:5500",
-      "http://127.0.0.1:5501",
-      "http://127.0.0.1:5502",
-    ],
+    origin: getCorsOrigins(),
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   })
 );
 
