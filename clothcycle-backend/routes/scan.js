@@ -2,8 +2,15 @@ import express from "express";
 import { db } from "../config/db.js";
 import { getScanLimits } from "../config/constants.js";
 import { requireAuth } from "../middleware/auth.js";
+import { getKolkataDayStartEpochSeconds } from "../utils/dates.js";
 
 const router = express.Router();
+
+function parseStrictNumber(raw) {
+  if (typeof raw === "number") return raw;
+  if (typeof raw === "string" && raw.trim() !== "") return Number(raw.trim());
+  return NaN;
+}
 
 // Write blocked scan logs outside any rolled-back transaction so they persist.
 async function logScanAttempt({ userId, binId = null, qrCode = null, success, reason = null }) {
@@ -59,14 +66,11 @@ router.post("/", requireAuth, async (req, res) => {
     return res.status(500).json({ error: "Server error" });
   }
 
-  // 3. Validate items & kg
-  const items = Number(req.body?.items);
-  const kg = Number(req.body?.kg);
+  // 3. Validate items & kg (reject booleans, arrays, objects)
+  const items = parseStrictNumber(req.body?.items);
+  const kg = parseStrictNumber(req.body?.kg);
 
   if (
-    req.body?.items === undefined ||
-    req.body?.items === null ||
-    req.body?.items === "" ||
     !Number.isInteger(items) ||
     items < limits.minItems ||
     items > limits.maxItems
@@ -85,9 +89,6 @@ router.post("/", requireAuth, async (req, res) => {
 
   const hasValidDecimals = Math.abs(Math.round(kg * 100) - kg * 100) < 1e-6;
   if (
-    req.body?.kg === undefined ||
-    req.body?.kg === null ||
-    req.body?.kg === "" ||
     !Number.isFinite(kg) ||
     kg < limits.minKg ||
     kg > limits.maxKg ||
@@ -127,15 +128,16 @@ router.post("/", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    // 5. Enforce per-(user, bin) cooldown
+    // 5. Enforce per-(user, bin) cooldown using timezone-independent epoch comparison
     if (cooldownSeconds > 0) {
+      const nowEpoch = Math.floor(Date.now() / 1000);
       const [lastAtBin] = await conn.query(
-        `SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed_sec
+        `SELECT (? - UNIX_TIMESTAMP(created_at)) AS elapsed_sec
          FROM donations
          WHERE user_id = ? AND bin_id = ?
          ORDER BY created_at DESC, id DESC
          LIMIT 1`,
-        [userId, bin.id]
+        [nowEpoch, userId, bin.id]
       );
 
       if (lastAtBin.length > 0 && lastAtBin[0].elapsed_sec < cooldownSeconds) {
@@ -164,12 +166,13 @@ router.post("/", requireAuth, async (req, res) => {
       }
     }
 
-    // 6. Enforce per-user daily donation limit across all bins
+    // 6. Enforce per-user daily donation limit across all bins (Asia/Kolkata day boundary)
+    const dayStartEpoch = getKolkataDayStartEpochSeconds();
     const [[dailyRow]] = await conn.query(
       `SELECT COUNT(*) AS count_today
        FROM donations
-       WHERE user_id = ? AND created_at >= CURDATE()`,
-      [userId]
+       WHERE user_id = ? AND UNIX_TIMESTAMP(created_at) >= ?`,
+      [userId, dayStartEpoch]
     );
 
     if (Number(dailyRow.count_today) >= limits.dailyLimit) {
@@ -209,9 +212,9 @@ router.post("/", requireAuth, async (req, res) => {
       [pointsEarned, items, userId]
     );
 
-    // 9. Update global impact
+    // 9. Update global impact row (safe even if primary key is not 1)
     await conn.query(
-      "UPDATE impact SET total_kg = total_kg + ?, families_helped = families_helped + ?, co2_saved_kg = co2_saved_kg + ? WHERE id = 1",
+      "UPDATE impact SET total_kg = total_kg + ?, families_helped = families_helped + ?, co2_saved_kg = co2_saved_kg + ? ORDER BY id ASC LIMIT 1",
       [normalizedKg, familiesAdded, co2Added]
     );
 

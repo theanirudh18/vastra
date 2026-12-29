@@ -13,12 +13,13 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { PasswordInput } from "@/components/vastra/PasswordInput";
 import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { queryClient } from "@/lib/queryClient";
 import { ApiError, updateProfileRequest } from "@/services/api";
-import { getToken } from "@/services/token";
+import { getToken, setToken } from "@/services/token";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -30,11 +31,15 @@ export default function EditProfileScreen() {
 
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const emailRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+
+  const emailChanged = email.trim().toLowerCase() !== (user?.email ?? "").trim().toLowerCase();
 
   const mutation = useMutation({
-    mutationFn: async (payload: { name: string; email: string }) => {
+    mutationFn: async (payload: { name: string; email: string; currentPassword?: string }) => {
       const token = await getToken();
       if (!token) {
         throw new ApiError("Authentication required", { status: 401 });
@@ -42,6 +47,9 @@ export default function EditProfileScreen() {
       return updateProfileRequest(token, payload);
     },
     onSuccess: async (res) => {
+      if (res.token) {
+        await setToken(res.token);
+      }
       updateUser(res.profile);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["me"] }),
@@ -77,8 +85,16 @@ export default function EditProfileScreen() {
       setError("Please enter a valid email address.");
       return;
     }
+    if (emailChanged && !currentPassword) {
+      setError("Enter your current password to change your email address.");
+      return;
+    }
 
-    mutation.mutate({ name: trimmedName, email: trimmedEmail });
+    mutation.mutate({
+      name: trimmedName,
+      email: trimmedEmail,
+      ...(emailChanged ? { currentPassword } : {}),
+    });
   }
 
   return (
@@ -123,10 +139,33 @@ export default function EditProfileScreen() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
-              returnKeyType="done"
-              onSubmitEditing={handleSave}
+              returnKeyType={emailChanged ? "next" : "done"}
+              submitBehavior={emailChanged ? "submit" : "blurAndSubmit"}
+              onSubmitEditing={() => {
+                if (emailChanged) {
+                  passwordRef.current?.focus();
+                } else {
+                  handleSave();
+                }
+              }}
               editable={!mutation.isPending}
             />
+
+            {emailChanged ? (
+              <View style={styles.passwordField}>
+                <Text style={styles.label}>Current password (required to change email)</Text>
+                <PasswordInput
+                  ref={passwordRef}
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  placeholder="Enter your current password"
+                  autoComplete="password"
+                  returnKeyType="done"
+                  onSubmitEditing={handleSave}
+                  editable={!mutation.isPending}
+                />
+              </View>
+            ) : null}
 
             <Button
               label="Save Changes"
@@ -193,6 +232,9 @@ function createStyles(colors: ThemeColors) {
       fontSize: 15,
       color: colors.text,
       backgroundColor: colors.background,
+      marginBottom: 14,
+    },
+    passwordField: {
       marginBottom: 14,
     },
     saveButton: {

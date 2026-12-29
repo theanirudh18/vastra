@@ -34,7 +34,25 @@ function switchTab(tab) {
       CONFIG & UTILITIES
 ============================== */
 
-const API_BASE = `${location.protocol}//${location.hostname}:5001/api`;
+function resolveApiBase() {
+  const configured =
+    window.VASTRA_API_BASE ||
+    document.querySelector('meta[name="vastra-api-base"]')?.content?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+
+  const isLocalHost =
+    location.hostname === "localhost" ||
+    location.hostname === "127.0.0.1" ||
+    /^192\.168\.\d+\.\d+$/.test(location.hostname) ||
+    /^10\.\d+\.\d+\.\d+$/.test(location.hostname);
+
+  if (isLocalHost) {
+    return `${location.protocol}//${location.hostname}:5001/api`;
+  }
+  return `${location.origin}/api`;
+}
+
+const API_BASE = resolveApiBase();
 
 function safeGet(id) {
   return document.getElementById(id) || null;
@@ -113,9 +131,19 @@ function navigateTo(section) {
             AUTH SYSTEM
 ============================== */
 
+function getStoredUser() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("user") || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    localStorage.removeItem("user");
+    return {};
+  }
+}
+
 function updateAuthUI() {
   const navAuth = safeGet("nav-auth");
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const user = getStoredUser();
   if (!navAuth) return;
 
   if (user?.id) {
@@ -130,10 +158,12 @@ function updateAuthUI() {
 async function handleSignupPage(e) {
   e.preventDefault();
 
+  const btn = safeGet("signupSubmitBtn");
   const name = safeGet("signup_name").value.trim();
   const email = safeGet("signup_email").value.trim();
-  const password = safeGet("signup_pass").value.trim();
+  const password = safeGet("signup_pass").value;
 
+  if (btn) btn.disabled = true;
   try {
     const res = await apiFetch("/auth/signup", {
       method: "POST",
@@ -161,14 +191,18 @@ async function handleSignupPage(e) {
     }
 
     return; // stop execution
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
 async function handleLoginPage(e) {
   e.preventDefault();
+  const btn = safeGet("loginSubmitBtn");
   const email = safeGet("login_email").value.trim();
-  const password = safeGet("login_pass").value.trim();
+  const password = safeGet("login_pass").value;
 
+  if (btn) btn.disabled = true;
   try {
     const res = await apiFetch("/auth/login", {
       method: "POST",
@@ -181,6 +215,8 @@ async function handleLoginPage(e) {
     navigateTo("home");
   } catch (err) {
     alert("Login failed: " + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -272,11 +308,6 @@ async function openBinDetails(binCode) {
           Get Directions
         </button>
 
-        <!-- DONATE NOW -->
-        <button class="btn btn-outline" id="donateNowBtn" type="button" style="width:100%; margin-top:12px;">
-          Donate Now
-        </button>
-
         <!-- CANCEL -->
         <button class="btn btn-ghost" id="binCancelBtn" type="button" style="width:100%; margin-top:12px;">
           Cancel
@@ -287,10 +318,6 @@ async function openBinDetails(binCode) {
     document.body.appendChild(modal);
 
     safeGet("binDirectionsBtn").onclick = () => getBinDirections(bin.latitude, bin.longitude);
-    safeGet("donateNowBtn").onclick = () => {
-      closeBinActionModal();
-      openDonateModal(bin);
-    };
     safeGet("binCancelBtn").onclick = closeBinActionModal;
 
   } catch (err) {
@@ -373,10 +400,12 @@ async function submitDonation(binCode) {
     return;
   }
 
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const user = getStoredUser();
   const items = Number(safeGet("don_items").value);
   const kg = Number(safeGet("don_kg").value);
+  const submitBtn = safeGet("submitDonationBtn");
 
+  if (submitBtn) submitBtn.disabled = true;
   try {
     // User ID is always derived from the JWT on the server.
     const res = await apiFetch("/scan", {
@@ -406,6 +435,8 @@ async function submitDonation(binCode) {
       return;
     }
     alert("Donation failed: " + err.message);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 }
 
@@ -437,19 +468,21 @@ async function startQRScanner() {
   }
 }
 
-function stopQRScanner() {
+async function stopQRScanner() {
   if (!html5QrCode || !isScanning) return;
 
-  html5QrCode.stop().then(() => {
+  try {
+    await html5QrCode.stop();
     html5QrCode.clear();
+  } catch (err) {
+    console.warn("QR scanner stop error:", err);
+  } finally {
     isScanning = false;
-    alert("Scanner stopped.");
-  });
+  }
 }
 
-function handleQRCodeSuccess(text) {
-  stopQRScanner();
-  alert("Scan completed!");
+async function handleQRCodeSuccess(text) {
+  await stopQRScanner();
 
   let binCode = text;
   try {
@@ -484,9 +517,15 @@ function showScanSuccessModal(binCode) {
   `;
 
   document.body.appendChild(modal);
-  safeGet("proceedToDonateBtn").onclick = () => {
+  safeGet("proceedToDonateBtn").onclick = async () => {
     closeScanModal();
-    openBinDetails(binCode);
+    try {
+      const encoded = encodeURIComponent(binCode);
+      const bin = await apiFetch(`/bins/code/${encoded}`);
+      openDonateModal(bin);
+    } catch (err) {
+      alert("Could not verify scanned bin: " + err.message);
+    }
   };
   safeGet("closeScanModalBtn").onclick = closeScanModal;
 }
@@ -709,6 +748,7 @@ async function loadImpactLeaderboard() {
     const leaders = await apiFetch("/leaderboard");
 
     if (!leaders || !leaders.length) {
+      topBox.innerHTML = "";
       listBox.innerHTML = "<div class='muted'>No donors yet</div>";
       if (toggleBtn) toggleBtn.style.display = "none";
       return;
@@ -717,11 +757,12 @@ async function loadImpactLeaderboard() {
     // Top donor
     const top = leaders[0];
     const topKg = Number(top.total_kg ?? 0);
+    const maxKg = Math.max(topKg, 1);
     topBox.innerHTML = `
       <div class="top-donor-highlight">
         <h3 style="margin:0">${escapeHtml(top.name)}</h3>
         <div style="margin-top:6px"><strong>${escapeHtml(topKg)} kg donated</strong></div>
-        <div class="lb-progress"><div class="lb-progress-fill" style="width:${Math.min(topKg,100)}%"></div></div>
+        <div class="lb-progress"><div class="lb-progress-fill" style="width:100%"></div></div>
       </div>
     `;
 
@@ -730,6 +771,7 @@ async function loadImpactLeaderboard() {
 
     listBox.innerHTML = display.map((u, idx) => {
       const userKg = Number(u.total_kg ?? 0);
+      const pct = Math.min(100, Math.max(0, (userKg / maxKg) * 100));
       return `
       <div class="leaderboard-item">
         <div style="display:flex;align-items:center;">
@@ -739,7 +781,7 @@ async function loadImpactLeaderboard() {
         </div>
         <div style="text-align:right;min-width:120px;">
           <div><strong>${escapeHtml(userKg)} kg</strong></div>
-          <div class="lb-progress" style="width:110px;"><div class="lb-progress-fill" style="width:${Math.min(userKg,100)}%"></div></div>
+          <div class="lb-progress" style="width:110px;"><div class="lb-progress-fill" style="width:${pct}%"></div></div>
         </div>
       </div>
     `;

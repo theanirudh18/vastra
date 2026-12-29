@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getPasswordResetLimits } from "../config/constants.js";
 import { db } from "../config/db.js";
+import { createIpRateLimiter, getClientIp } from "../middleware/rateLimit.js";
 import { sendPasswordResetEmail } from "../services/mailer.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,34 +12,32 @@ const GENERIC_FORGOT_MESSAGE =
   "If an account exists for that email, we sent a 6-digit reset code.";
 const INVALID_RESET_CODE_MESSAGE = "Invalid or expired reset code.";
 
-// In-memory sliding-window tracker for forgot-password requests per IP
+// Bounded sliding-window tracker for forgot-password requests per IP
 // (applies equally to existing and non-existent emails to prevent enumeration).
-const ipResetTimestamps = new Map();
+let resetIpLimiter = null;
+let resetIpLimiterKey = "";
+
+function getResetIpLimiter(limits) {
+  const key = `${limits.ipMaxPerWindow}:${limits.windowMinutes}`;
+  if (!resetIpLimiter || resetIpLimiterKey !== key) {
+    resetIpLimiter = createIpRateLimiter({
+      windowMs: limits.windowMinutes * 60_000,
+      maxRequests: limits.ipMaxPerWindow,
+      message: "Too many reset requests. Please try again later.",
+    });
+    resetIpLimiterKey = key;
+  }
+  return resetIpLimiter;
+}
 
 export function clearResetIpRateLimitsForTests() {
-  ipResetTimestamps.clear();
-}
-
-function getClientIp(req) {
-  return String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 64);
-}
-
-function checkAndRecordIpLimit(ip, maxRequests, windowMinutes) {
-  const now = Date.now();
-  const windowMs = windowMinutes * 60_000;
-  const cutoff = now - windowMs;
-  const existing = (ipResetTimestamps.get(ip) || []).filter((ts) => ts > cutoff);
-
-  if (existing.length >= maxRequests) {
-    const oldest = existing[0];
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
-    ipResetTimestamps.set(ip, existing);
-    return { allowed: false, retryAfterSeconds };
+  if (resetIpLimiter) {
+    resetIpLimiter.clear();
   }
+}
 
-  existing.push(now);
-  ipResetTimestamps.set(ip, existing);
-  return { allowed: true, retryAfterSeconds: 0 };
+function checkAndRecordIpLimit(ip, limits) {
+  return getResetIpLimiter(limits).checkAndRecord(ip);
 }
 
 function signAuthToken(user) {
@@ -49,7 +48,7 @@ function signAuthToken(user) {
       tv: Number(user.token_version ?? 0),
     },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "7d", algorithm: "HS256" }
   );
 }
 
@@ -70,6 +69,9 @@ export const signup = async (req, res) => {
     }
     if (password.length < 6) {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
+    }
+    if (password.length > 128) {
+      return res.status(400).json({ error: "Password must be 128 characters or fewer" });
     }
 
     const [existing] = await db.query(
@@ -119,6 +121,9 @@ export const login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: "Missing email or password" });
     }
+    if (email.length > 120 || password.length > 128) {
+      return res.status(401).json({ error: "Invalid email or password" });
+    }
 
     const [rows] = await db.query("SELECT * FROM users WHERE email = ?", [email]);
     if (!rows.length) {
@@ -153,7 +158,7 @@ export const login = async (req, res) => {
 export const forgotPassword = async (req, res) => {
   const limits = getPasswordResetLimits();
   const ip = getClientIp(req);
-  const ipCheck = checkAndRecordIpLimit(ip, limits.ipMaxPerWindow, limits.windowMinutes);
+  const ipCheck = checkAndRecordIpLimit(ip, limits);
   if (!ipCheck.allowed) {
     res.set("Retry-After", String(ipCheck.retryAfterSeconds));
     return res.status(429).json({
@@ -194,15 +199,16 @@ export const forgotPassword = async (req, res) => {
       return res.json({ success: true, message: GENERIC_FORGOT_MESSAGE });
     }
 
+    const windowStartEpoch = Math.floor(Date.now() / 1000) - Math.round(limits.windowMinutes * 60);
+    const cooldownStartEpoch = Math.floor(Date.now() / 1000) - Math.round(limits.cooldownSeconds);
     const [recentStats] = await conn.query(
       `SELECT
          COUNT(*) AS window_count,
-         MAX(created_at) AS last_created_at,
-         SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL ? SECOND) THEN 1 ELSE 0 END) AS cooldown_count
+         SUM(CASE WHEN UNIX_TIMESTAMP(created_at) >= ? THEN 1 ELSE 0 END) AS cooldown_count
        FROM password_resets
        WHERE user_id = ?
-         AND created_at >= DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
-      [limits.cooldownSeconds, targetUser.id, limits.windowMinutes]
+         AND UNIX_TIMESTAMP(created_at) >= ?`,
+      [cooldownStartEpoch, targetUser.id, windowStartEpoch]
     );
 
     const windowCount = Number(recentStats[0]?.window_count || 0);

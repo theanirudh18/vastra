@@ -7,18 +7,19 @@ import { getKolkataToday, isTodayOrFutureInKolkata, isValidIsoDate } from "../ut
 const router = express.Router();
 const PHONE_RE = /^[+\d][\d\s()-]{6,29}$/;
 
-function formatPickupRow(row) {
-  const dateVal =
-    row.preferred_date instanceof Date
-      ? `${row.preferred_date.getFullYear()}-${String(row.preferred_date.getMonth() + 1).padStart(2, "0")}-${String(row.preferred_date.getDate()).padStart(2, "0")}`
-      : String(row.preferred_date).slice(0, 10);
+function parseStrictNumber(raw) {
+  if (typeof raw === "number") return raw;
+  if (typeof raw === "string" && raw.trim() !== "") return Number(raw.trim());
+  return NaN;
+}
 
+function formatPickupRow(row) {
   return {
     id: row.id,
     address: row.address,
     phone: row.phone,
     estimated_kg: Number(row.estimated_kg),
-    preferred_date: dateVal,
+    preferred_date: String(row.preferred_date).slice(0, 10),
     notes: row.notes,
     status: row.status,
     created_at: row.created_at,
@@ -33,7 +34,9 @@ router.get("/mine", requireAuth, async (req, res) => {
 
   try {
     const [rows] = await db.query(
-      `SELECT id, address, phone, estimated_kg, preferred_date, notes, status, created_at, updated_at
+      `SELECT id, address, phone, estimated_kg,
+              DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
+              notes, status, created_at, updated_at
        FROM pickup_requests
        WHERE user_id = ?
        ORDER BY created_at DESC, id DESC`,
@@ -60,8 +63,7 @@ router.post("/", requireAuth, async (req, res) => {
 
   const address = typeof req.body?.address === "string" ? req.body.address.trim() : "";
   const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
-  const rawKg = req.body?.estimatedKg;
-  const estimatedKg = rawKg === undefined || rawKg === null || rawKg === "" ? NaN : Number(rawKg);
+  const estimatedKg = parseStrictNumber(req.body?.estimatedKg);
   const preferredDate =
     typeof req.body?.preferredDate === "string" ? req.body.preferredDate.trim() : "";
   const rawNotes = req.body?.notes;
@@ -143,7 +145,9 @@ router.post("/", requireAuth, async (req, res) => {
     );
 
     const [createdRows] = await conn.query(
-      `SELECT id, address, phone, estimated_kg, preferred_date, notes, status, created_at, updated_at
+      `SELECT id, address, phone, estimated_kg,
+              DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
+              notes, status, created_at, updated_at
        FROM pickup_requests
        WHERE id = ?`,
       [insertRes.insertId]
@@ -218,7 +222,9 @@ router.patch("/:id/cancel", requireAuth, async (req, res) => {
     ]);
 
     const [updatedRows] = await conn.query(
-      `SELECT id, address, phone, estimated_kg, preferred_date, notes, status, created_at, updated_at
+      `SELECT id, address, phone, estimated_kg,
+              DATE_FORMAT(preferred_date, '%Y-%m-%d') AS preferred_date,
+              notes, status, created_at, updated_at
        FROM pickup_requests
        WHERE id = ? AND user_id = ?`,
       [pickupId, userId]

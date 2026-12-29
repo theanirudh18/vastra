@@ -16,6 +16,13 @@ async function main() {
     process.exit(command ? 0 : 1);
   }
 
+  for (const key of ["DB_HOST", "DB_USER", "DB_NAME"]) {
+    if (!process.env[key] || !String(process.env[key]).trim()) {
+      console.error(`Missing required environment variable: ${key}`);
+      process.exit(1);
+    }
+  }
+
   const dbName = process.env.DB_NAME;
   const conn = await mysql.createConnection({
     host: process.env.DB_HOST,

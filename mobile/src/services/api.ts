@@ -102,14 +102,13 @@ async function apiRequest<T>(
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       throw new ApiError(
-        "Can't reach server (request timed out). Check your Wi-Fi connection and that the backend is running.",
+        "Can't reach server (request timed out). Check your internet connection and try again.",
         { isUnreachable: true }
       );
     }
-    throw new ApiError(
-      "Can't reach server. Make sure your phone and computer are on the same Wi-Fi and the backend is running.",
-      { isUnreachable: true }
-    );
+    throw new ApiError("Can't reach server. Check your internet connection and try again.", {
+      isUnreachable: true,
+    });
   } finally {
     clearTimeout(timeoutId);
   }
@@ -225,7 +224,7 @@ export function submitScanRequest(
 
 export function updateProfileRequest(
   token: string,
-  payload: { name: string; email: string }
+  payload: { name: string; email: string; currentPassword?: string }
 ): Promise<UpdateProfileResponse> {
   return apiRequest("/user/me", updateProfileResponseSchema, {
     method: "PUT",
