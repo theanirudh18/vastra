@@ -48,7 +48,7 @@ function signAuthToken(user) {
       tv: Number(user.token_version ?? 0),
     },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "7d", algorithm: "HS256" }
   );
 }
 
@@ -69,6 +69,9 @@ export const signup = async (req, res) => {
     }
     if (password.length < 6) {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
+    }
+    if (password.length > 128) {
+      return res.status(400).json({ error: "Password must be 128 characters or fewer" });
     }
 
     const [existing] = await db.query(
@@ -117,6 +120,9 @@ export const login = async (req, res) => {
 
     if (!email || !password) {
       return res.status(400).json({ error: "Missing email or password" });
+    }
+    if (email.length > 120 || password.length > 128) {
+      return res.status(401).json({ error: "Invalid email or password" });
     }
 
     const [rows] = await db.query("SELECT * FROM users WHERE email = ?", [email]);
@@ -193,15 +199,16 @@ export const forgotPassword = async (req, res) => {
       return res.json({ success: true, message: GENERIC_FORGOT_MESSAGE });
     }
 
+    const windowStartEpoch = Math.floor(Date.now() / 1000) - Math.round(limits.windowMinutes * 60);
+    const cooldownStartEpoch = Math.floor(Date.now() / 1000) - Math.round(limits.cooldownSeconds);
     const [recentStats] = await conn.query(
       `SELECT
          COUNT(*) AS window_count,
-         MAX(created_at) AS last_created_at,
-         SUM(CASE WHEN created_at >= DATE_SUB(NOW(), INTERVAL ? SECOND) THEN 1 ELSE 0 END) AS cooldown_count
+         SUM(CASE WHEN UNIX_TIMESTAMP(created_at) >= ? THEN 1 ELSE 0 END) AS cooldown_count
        FROM password_resets
        WHERE user_id = ?
-         AND created_at >= DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
-      [limits.cooldownSeconds, targetUser.id, limits.windowMinutes]
+         AND UNIX_TIMESTAMP(created_at) >= ?`,
+      [cooldownStartEpoch, targetUser.id, windowStartEpoch]
     );
 
     const windowCount = Number(recentStats[0]?.window_count || 0);

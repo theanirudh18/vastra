@@ -179,6 +179,11 @@ router.post("/claim", requireAuth, async (req, res) => {
       }
     }
 
+    if (!insertId) {
+      await conn.rollback();
+      return res.status(503).json({ error: "Could not generate a unique reward code. Please retry." });
+    }
+
     const [createdRows] = await conn.query(
       `SELECT id, badge_key, brand_name, offer_title, coupon_code, is_demo, claimed_at
        FROM user_rewards

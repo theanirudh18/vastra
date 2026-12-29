@@ -225,7 +225,7 @@ export function submitScanRequest(
 
 export function updateProfileRequest(
   token: string,
-  payload: { name: string; email: string }
+  payload: { name: string; email: string; currentPassword?: string }
 ): Promise<UpdateProfileResponse> {
   return apiRequest("/user/me", updateProfileResponseSchema, {
     method: "PUT",

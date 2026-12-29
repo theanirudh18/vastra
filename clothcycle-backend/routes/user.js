@@ -108,12 +108,15 @@ router.get("/me", requireAuth, async (req, res) => {
 
 /*
   PUT /api/user/me
-  Updates authenticated user's name and email
+  Updates authenticated user's name and email.
+  Changing the email address requires verifying currentPassword and returns a fresh JWT.
 */
 router.put("/me", requireAuth, async (req, res) => {
   const userId = req.user.id;
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  const currentPassword =
+    typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
 
   if (!name || !email) {
     return res.status(400).json({ error: "Name and email are required" });
@@ -126,6 +129,33 @@ router.put("/me", requireAuth, async (req, res) => {
   }
 
   try {
+    const [existingRows] = await db.query(
+      "SELECT id, email, password_hash, token_version FROM users WHERE id = ?",
+      [userId]
+    );
+    if (!existingRows.length) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const currentUser = existingRows[0];
+    const emailChanged = email !== String(currentUser.email).toLowerCase();
+
+    if (emailChanged) {
+      if (!currentPassword) {
+        return res.status(400).json({
+          error: "Current password is required to change your email address.",
+        });
+      }
+      if (currentPassword.length > 128) {
+        return res.status(400).json({ error: "Current password is incorrect" });
+      }
+      const match = await bcrypt.compare(currentPassword, currentUser.password_hash);
+      if (!match) {
+        // Return 400 (not 401) so wrong current password does not trigger client logout.
+        return res.status(400).json({ error: "Current password is incorrect" });
+      }
+    }
+
     await db.query(
       "UPDATE users SET name = ?, email = ? WHERE id = ?",
       [name, email, userId]
@@ -136,11 +166,21 @@ router.put("/me", requireAuth, async (req, res) => {
       [userId]
     );
 
-    return res.json({
+    const response = {
       success: true,
       message: "User updated successfully",
       profile: updated[0],
-    });
+    };
+
+    if (emailChanged) {
+      response.token = jwt.sign(
+        { id: userId, email, tv: Number(currentUser.token_version ?? 0) },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d", algorithm: "HS256" }
+      );
+    }
+
+    return res.json(response);
   } catch (err) {
     if (err.code === "ER_DUP_ENTRY") {
       return res.status(409).json({ error: "Email already registered" });
@@ -214,7 +254,7 @@ router.put("/me/password", requireAuth, passwordChangeLimiter, async (req, res) 
     const token = jwt.sign(
       { id: user.id, email: user.email, tv: nextVersion },
       process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+      { expiresIn: "7d", algorithm: "HS256" }
     );
 
     return res.json({

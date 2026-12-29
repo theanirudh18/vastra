@@ -56,7 +56,6 @@ router.get("/impact", async (req, res) => {
       kg: impact.total_kg,
       families: impact.families_helped,
       co2: impact.co2_saved_kg,
-      volunteers: 0
     });
 
   } catch (err) {

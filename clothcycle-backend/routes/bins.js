@@ -3,6 +3,10 @@ import { db } from "../config/db.js";
 
 const router = express.Router();
 
+function isValidBinCode(value) {
+  return typeof value === "string" && value.trim().length > 0 && value.trim().length <= 50;
+}
+
 // GET all bins
 router.get("/", async (req, res) => {
   try {
@@ -16,10 +20,13 @@ router.get("/", async (req, res) => {
 
 // GET bin by bin_code  (preferred endpoint)
 router.get("/code/:binCode", async (req, res) => {
+  const binCode = req.params.binCode;
+  if (!isValidBinCode(binCode)) {
+    return res.status(400).json({ error: "Invalid bin code" });
+  }
   try {
-    const { binCode } = req.params;
     const [rows] = await db.query("SELECT * FROM bins WHERE bin_code=?", [
-      binCode,
+      binCode.trim(),
     ]);
 
     if (!rows.length)
@@ -34,10 +41,13 @@ router.get("/code/:binCode", async (req, res) => {
 
 // fallback (optional)
 router.get("/:binCode", async (req, res) => {
+  const binCode = req.params.binCode;
+  if (!isValidBinCode(binCode)) {
+    return res.status(400).json({ error: "Invalid bin code" });
+  }
   try {
-    const { binCode } = req.params;
     const [rows] = await db.query("SELECT * FROM bins WHERE bin_code=?", [
-      binCode,
+      binCode.trim(),
     ]);
 
     if (!rows.length)
@@ -45,6 +55,7 @@ router.get("/:binCode", async (req, res) => {
 
     res.json(rows[0]);
   } catch (err) {
+    console.error("Error fetching bin (fallback):", err);
     res.status(500).json({ error: "Database error" });
   }
 });

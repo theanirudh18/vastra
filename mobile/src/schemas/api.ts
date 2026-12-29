@@ -39,6 +39,7 @@ export const updateProfileResponseSchema = z.object({
   success: z.boolean(),
   message: z.string().optional(),
   profile: userSchema,
+  token: z.string().min(1).optional(),
 });
 
 export const donationSchema = z.object({

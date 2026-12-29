@@ -30,3 +30,12 @@ export function isTodayOrFutureInKolkata(dateStr, now = new Date()) {
   if (!isValidIsoDate(dateStr)) return false;
   return dateStr >= getKolkataToday(now);
 }
+
+/**
+ * Returns the Unix epoch seconds for 00:00:00 IST of the given instant's day.
+ * Safe to compare directly against MySQL UNIX_TIMESTAMP(TIMESTAMP_col) regardless of server TZ.
+ */
+export function getKolkataDayStartEpochSeconds(now = new Date()) {
+  const todayIst = getKolkataToday(now);
+  return Math.floor(Date.parse(`${todayIst}T00:00:00+05:30`) / 1000);
+}
