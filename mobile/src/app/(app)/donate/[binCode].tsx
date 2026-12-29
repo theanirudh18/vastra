@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,8 +17,9 @@ import { Card } from "@/components/vastra/Card";
 import { DonationCelebration } from "@/components/vastra/DonationCelebration";
 import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { queryClient } from "@/lib/queryClient";
 import type { ScanResponse } from "@/schemas/api";
 import { ApiError, fetchBinByCodeRequest, submitScanRequest } from "@/services/api";
@@ -27,6 +28,8 @@ import { DONATION_LIMITS, validateDonationInput } from "@/utils/donation";
 
 export default function DonateScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { refreshProfile, logout } = useAuth();
   const { binCode } = useLocalSearchParams<{ binCode?: string }>();
 
@@ -217,88 +220,90 @@ export default function DonateScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  content: {
-    padding: 16,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.background,
-    padding: 20,
-  },
-  codeBadge: {
-    alignSelf: "flex-start",
-    backgroundColor: colors.primarySoft,
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: "700",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-    marginBottom: 10,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  address: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginTop: 4,
-    marginBottom: 18,
-    lineHeight: 20,
-  },
-  errorBox: {
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.sm,
-    padding: 12,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-  },
-  errorText: {
-    color: colors.danger,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.text,
-    backgroundColor: colors.background,
-    marginBottom: 14,
-  },
-  submitButton: {
-    marginTop: 6,
-  },
-  secondaryLink: {
-    marginTop: 14,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  secondaryLinkText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    content: {
+      padding: 16,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      padding: 20,
+    },
+    codeBadge: {
+      alignSelf: "flex-start",
+      backgroundColor: colors.primarySoft,
+      color: colors.primaryText,
+      fontSize: 12,
+      fontWeight: "700",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+      marginBottom: 10,
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    address: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginTop: 4,
+      marginBottom: 18,
+      lineHeight: 20,
+    },
+    errorBox: {
+      backgroundColor: colors.dangerSoft,
+      borderRadius: radius.sm,
+      padding: 12,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+    },
+    errorText: {
+      color: colors.danger,
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    label: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.text,
+      marginBottom: 6,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      color: colors.text,
+      backgroundColor: colors.background,
+      marginBottom: 14,
+    },
+    submitButton: {
+      marginTop: 6,
+    },
+    secondaryLink: {
+      marginTop: 14,
+      paddingVertical: 8,
+      alignItems: "center",
+    },
+    secondaryLinkText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+  });
+}

@@ -6,6 +6,7 @@ export interface User {
   email: string;
   points: number;
   donations: number;
+  created_at?: string;
 }
 
 export interface AuthResponse {

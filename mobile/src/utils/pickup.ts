@@ -26,6 +26,28 @@ export function getKolkataToday(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+export interface PickupDateChipOption {
+  label: string;
+  dateStr: string;
+}
+
+export function getKolkataDateChipOptions(now: Date = new Date()): PickupDateChipOption[] {
+  const baseIso = getKolkataToday(now);
+  const [y, m, d] = baseIso.split("-").map(Number);
+  const labels = ["Today", "Tomorrow", "+2 days", "+3 days"];
+
+  return labels.map((label, offset) => {
+    const dt = new Date(Date.UTC(y, m - 1, d + offset));
+    const yr = dt.getUTCFullYear();
+    const mo = String(dt.getUTCMonth() + 1).padStart(2, "0");
+    const da = String(dt.getUTCDate()).padStart(2, "0");
+    return {
+      label,
+      dateStr: `${yr}-${mo}-${da}`,
+    };
+  });
+}
+
 export function isValidIsoDate(value: string): boolean {
   if (!ISO_DATE_RE.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);

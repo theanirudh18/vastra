@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
 import { StatCard } from "@/components/vastra/StatCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { colors as brandColors, radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 import type { ScanBadge, ScanResponse } from "@/schemas/api";
 import { formatKg } from "@/utils/badges";
 
@@ -20,11 +21,11 @@ interface ConfettiPieceSpec {
 }
 
 const CONFETTI_COLORS = [
-  colors.primary,
-  colors.accent,
-  colors.accentBright,
+  brandColors.primary,
+  brandColors.accent,
+  brandColors.accentBright,
   "#22A35A",
-  colors.primaryMint,
+  brandColors.primaryMint,
 ];
 
 const CONFETTI_PIECES: readonly ConfettiPieceSpec[] = Array.from({ length: 22 }, (_, i) => ({
@@ -39,6 +40,8 @@ const CONFETTI_PIECES: readonly ConfettiPieceSpec[] = Array.from({ length: 22 },
 }));
 
 function ConfettiLayer({ active }: { active: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -108,6 +111,8 @@ function PopInBadge({
   index: number;
   reduceMotion: boolean;
 }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [scale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.45));
   const [opacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
 
@@ -141,7 +146,7 @@ function PopInBadge({
   return (
     <Animated.View style={[styles.badgeRow, { opacity, transform: [{ scale }] }]}>
       <View style={styles.badgeIconCircle}>
-        <AppIcon name={getBadgeIconName(badge.key)} size={18} color={colors.primary} />
+        <AppIcon name={getBadgeIconName(badge.key)} size={18} color={colors.primaryText} />
       </View>
       <View style={styles.badgeTextWrap}>
         <Text style={styles.badgeName}>{badge.name}</Text>
@@ -167,6 +172,8 @@ function DonationCelebrationContent({
   onGoHome,
   onScanAnother,
 }: DonationCelebrationProps & { reduceMotion: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const targetPoints = Math.max(0, Math.round(result.awardedPoints));
   const [displayPoints, setDisplayPoints] = useState(reduceMotion ? targetPoints : 0);
   const [checkScale] = useState(() => new Animated.Value(reduceMotion ? 1 : 0.6));
@@ -208,7 +215,7 @@ function DonationCelebrationContent({
       <Card style={styles.card}>
         <Animated.View style={[styles.successIconWrap, { transform: [{ scale: checkScale }] }]}>
           <View style={styles.successCircle}>
-            <AppIcon name="checkCircle" size={44} color={colors.primary} />
+            <AppIcon name="checkCircle" size={44} color={colors.primaryText} />
           </View>
         </Animated.View>
 
@@ -271,115 +278,117 @@ export function DonationCelebration(props: DonationCelebrationProps) {
   return <DonationCelebrationContent {...props} reduceMotion={reduceMotion} />;
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    width: "100%",
-    maxWidth: 400,
-    position: "relative",
-  },
-  confettiOverlay: {
-    position: "absolute",
-    top: -40,
-    left: 0,
-    right: 0,
-    height: 360,
-    zIndex: 10,
-    overflow: "visible",
-  },
-  confettiPiece: {
-    position: "absolute",
-    top: 0,
-    borderRadius: 2,
-  },
-  card: {
-    width: "100%",
-    zIndex: 1,
-  },
-  successIconWrap: {
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  successCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: colors.text,
-    textAlign: "center",
-  },
-  subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: 6,
-    marginBottom: 18,
-    lineHeight: 20,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginBottom: 16,
-  },
-  badgesBox: {
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1,
-    borderColor: "#FCD34D",
-    borderRadius: radius.md,
-    padding: 12,
-    marginBottom: 16,
-    gap: 8,
-  },
-  badgesTitle: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.accentText,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: "#FDE68A",
-  },
-  badgeIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeTextWrap: {
-    flex: 1,
-  },
-  badgeName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  badgeMeta: {
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  secondaryLink: {
-    marginTop: 14,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  secondaryLinkText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    wrapper: {
+      width: "100%",
+      maxWidth: 400,
+      position: "relative",
+    },
+    confettiOverlay: {
+      position: "absolute",
+      top: -40,
+      left: 0,
+      right: 0,
+      height: 360,
+      zIndex: 10,
+      overflow: "visible",
+    },
+    confettiPiece: {
+      position: "absolute",
+      top: 0,
+      borderRadius: 2,
+    },
+    card: {
+      width: "100%",
+      zIndex: 1,
+    },
+    successIconWrap: {
+      alignItems: "center",
+      marginBottom: 10,
+    },
+    successCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: colors.text,
+      textAlign: "center",
+    },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      textAlign: "center",
+      marginTop: 6,
+      marginBottom: 18,
+      lineHeight: 20,
+    },
+    statsRow: {
+      flexDirection: "row",
+      gap: 10,
+      marginBottom: 16,
+    },
+    badgesBox: {
+      backgroundColor: colors.accentSoft,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+      borderRadius: radius.md,
+      padding: 12,
+      marginBottom: 16,
+      gap: 8,
+    },
+    badgesTitle: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.accentText,
+      textTransform: "uppercase",
+      letterSpacing: 0.4,
+    },
+    badgeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.surface,
+      borderRadius: radius.sm,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: colors.accentBorder,
+    },
+    badgeIconCircle: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeTextWrap: {
+      flex: 1,
+    },
+    badgeName: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    badgeMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    secondaryLink: {
+      marginTop: 14,
+      paddingVertical: 8,
+      alignItems: "center",
+    },
+    secondaryLinkText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      fontWeight: "600",
+    },
+  });
+}

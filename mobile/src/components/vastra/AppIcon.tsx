@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ColorValue } from "react-native";
-import { colors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 
 type IconSpec = Extract<SymbolViewProps["name"], object>;
 
@@ -38,6 +38,15 @@ const ICONS = {
   guide: { ios: "book.fill", android: "menu_book", web: "menu_book" },
   cancel: { ios: "xmark.circle.fill", android: "cancel", web: "cancel" },
   chevronRight: { ios: "chevron.right", android: "chevron_right", web: "chevron_right" },
+  bell: { ios: "bell.fill", android: "notifications", web: "notifications" },
+  doneAll: { ios: "checkmark.circle", android: "done_all", web: "done_all" },
+  directions: {
+    ios: "arrow.triangle.turn.up.right.diamond.fill",
+    android: "directions",
+    web: "directions",
+  },
+  eye: { ios: "eye.fill", android: "visibility", web: "visibility" },
+  eyeOff: { ios: "eye.slash.fill", android: "visibility_off", web: "visibility_off" },
 } as const satisfies Record<string, IconSpec>;
 
 export type AppIconName = keyof typeof ICONS;
@@ -61,6 +70,7 @@ interface AppIconProps {
   color?: ColorValue;
 }
 
-export function AppIcon({ name, size = 20, color = colors.primary }: AppIconProps) {
-  return <SymbolView name={ICONS[name]} size={size} tintColor={color} />;
+export function AppIcon({ name, size = 20, color }: AppIconProps) {
+  const { colors } = useTheme();
+  return <SymbolView name={ICONS[name]} size={size} tintColor={color ?? colors.primaryText} />;
 }

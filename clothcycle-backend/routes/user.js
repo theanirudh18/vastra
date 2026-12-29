@@ -1,4 +1,6 @@
+import bcrypt from "bcryptjs";
 import express from "express";
+import jwt from "jsonwebtoken";
 import { db } from "../config/db.js";
 import { requireAuth } from "../middleware/auth.js";
 
@@ -14,7 +16,7 @@ router.get("/me", requireAuth, async (req, res) => {
 
   try {
     const [users] = await db.query(
-      "SELECT id, name, email, points, donations FROM users WHERE id = ?",
+      "SELECT id, name, email, points, donations, created_at FROM users WHERE id = ?",
       [userId]
     );
 
@@ -101,7 +103,7 @@ router.put("/me", requireAuth, async (req, res) => {
     );
 
     const [updated] = await db.query(
-      "SELECT id, name, email, points, donations FROM users WHERE id = ?",
+      "SELECT id, name, email, points, donations, created_at FROM users WHERE id = ?",
       [userId]
     );
 
@@ -116,6 +118,93 @@ router.put("/me", requireAuth, async (req, res) => {
     }
     console.error("Update user error:", err);
     return res.status(500).json({ error: "Database error" });
+  }
+});
+
+/*
+  PUT /api/user/me/password
+  Changes the authenticated user's password, revokes other sessions via token_version,
+  and issues a fresh JWT so the current device stays signed in.
+*/
+router.put("/me/password", requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const currentPassword =
+    typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword =
+    typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: "Current and new passwords are required" });
+  }
+  if (newPassword.length < 6) {
+    return res.status(400).json({ error: "New password must be at least 6 characters" });
+  }
+  if (newPassword.length > 128) {
+    return res.status(400).json({ error: "New password must be 128 characters or fewer" });
+  }
+  if (newPassword === currentPassword) {
+    return res.status(400).json({ error: "New password must be different from your current password" });
+  }
+
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+
+    const [rows] = await conn.query(
+      "SELECT id, email, password_hash, token_version FROM users WHERE id = ? FOR UPDATE",
+      [userId]
+    );
+    if (!rows.length) {
+      await conn.rollback();
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const user = rows[0];
+    const match = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!match) {
+      await conn.rollback();
+      // Return 400 (not 401) so wrong current password does not trigger client logout.
+      return res.status(400).json({ error: "Current password is incorrect" });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    const nextVersion = Number(user.token_version ?? 0) + 1;
+
+    await conn.query(
+      "UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?",
+      [newHash, nextVersion, userId]
+    );
+    await conn.query(
+      "UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL",
+      [userId]
+    );
+
+    await conn.commit();
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, tv: nextVersion },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    return res.json({
+      success: true,
+      message: "Password updated. Other sessions have been signed out.",
+      token,
+    });
+  } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch {
+        // ignore rollback error
+      }
+    }
+    console.error("Change password error:", err.message);
+    return res.status(500).json({ error: "Server error" });
+  } finally {
+    if (conn) conn.release();
   }
 });
 

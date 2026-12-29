@@ -9,7 +9,11 @@ import scanRoutes from "./routes/scan.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import userRoutes from "./routes/user.js";
 import pickupRoutes from "./routes/pickups.js";
-import { getPickupLimits, getScanLimits } from "./config/constants.js";
+import {
+  getPasswordResetLimits,
+  getPickupLimits,
+  getScanLimits,
+} from "./config/constants.js";
 
 if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
   console.error("FATAL: JWT_SECRET environment variable is required.");
@@ -19,6 +23,7 @@ if (!process.env.JWT_SECRET || !process.env.JWT_SECRET.trim()) {
 // Validate limit env configuration eagerly at startup
 getScanLimits();
 getPickupLimits();
+getPasswordResetLimits();
 
 const app = express();
 

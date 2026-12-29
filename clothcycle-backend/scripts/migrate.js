@@ -263,6 +263,34 @@ export async function runMigration(dbName = process.env.DB_NAME) {
     `);
     actions.push("Ensured pickup_requests table exists");
 
+    // 10. Add users.token_version for immediate session revocation on password reset
+    if (!(await columnExists(conn, dbName, "users", "token_version"))) {
+      await conn.query(
+        "ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 0 AFTER donations"
+      );
+      actions.push("Added users.token_version column");
+    } else {
+      actions.push("users.token_version already present");
+    }
+
+    // 11. Ensure password_resets table exists
+    await conn.query(`
+      CREATE TABLE IF NOT EXISTS password_resets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        code_hash VARCHAR(255) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        attempts INT NOT NULL DEFAULT 0,
+        used_at DATETIME DEFAULT NULL,
+        request_ip VARCHAR(64) DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+        INDEX idx_password_resets_user_created (user_id, created_at),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    actions.push("Ensured password_resets table exists");
+
     return { dbName, actions, backfilled, usersChecked: userTotals.length };
   } finally {
     await conn.end();

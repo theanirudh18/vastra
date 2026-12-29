@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -9,7 +9,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Card } from "@/components/vastra/Card";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 
 interface SkeletonBlockProps {
   width?: DimensionValue;
@@ -24,6 +25,8 @@ export function SkeletonBlock({
   borderRadius = radius.sm,
   style,
 }: SkeletonBlockProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [opacity] = useState(() => new Animated.Value(0.6));
 
   useEffect(() => {
@@ -63,6 +66,8 @@ export function SkeletonBlock({
 }
 
 export function SkeletonStatRow() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.statRow}>
       <Card style={styles.statCard}>
@@ -82,6 +87,8 @@ export function SkeletonStatRow() {
 }
 
 export function SkeletonCard({ lines = 3 }: { lines?: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <Card>
       <SkeletonBlock width="45%" height={18} />
@@ -97,25 +104,27 @@ export function SkeletonCard({ lines = 3 }: { lines?: number }) {
   );
 }
 
-const styles = StyleSheet.create({
-  block: {
-    backgroundColor: "#E7DFCF",
-  },
-  statRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  statCard: {
-    flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 10,
-    alignItems: "center",
-    backgroundColor: colors.surfaceMuted,
-  },
-  mt8: {
-    marginTop: 8,
-  },
-  mt10: {
-    marginTop: 10,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    block: {
+      backgroundColor: colors.skeleton,
+    },
+    statRow: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    statCard: {
+      flex: 1,
+      paddingVertical: 14,
+      paddingHorizontal: 10,
+      alignItems: "center",
+      backgroundColor: colors.surfaceMuted,
+    },
+    mt8: {
+      marginTop: 8,
+    },
+    mt10: {
+      marginTop: 10,
+    },
+  });
+}

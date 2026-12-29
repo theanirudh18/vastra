@@ -1,17 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AppIcon, getBadgeIconName } from "@/components/vastra/AppIcon";
-import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
+import { DonationReceiptModal } from "@/components/vastra/DonationReceiptModal";
 import { MonthlyGoalCard } from "@/components/vastra/MonthlyGoalCard";
-import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
-import { StatCard } from "@/components/vastra/StatCard";
+import { SkeletonCard } from "@/components/vastra/Skeleton";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
+import type { Donation } from "@/schemas/api";
 import { ApiError, fetchBinsRequest, fetchMeRequest } from "@/services/api";
 import { getMonthlyGoalKg, setMonthlyGoalKg } from "@/services/preferences";
 import { getToken } from "@/services/token";
@@ -22,7 +23,10 @@ import { DEFAULT_MONTHLY_GOAL_KG, getCurrentMonthDonatedKg } from "@/utils/month
 export default function HomeScreen() {
   const { user, totalKg: ctxTotalKg, familiesHelped: ctxFamilies, logout, updateUser } = useAuth();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const queryClient = useQueryClient();
+  const [selectedDonation, setSelectedDonation] = useState<Donation | null>(null);
 
   const meQuery = useQuery({
     queryKey: ["me"],
@@ -103,8 +107,7 @@ export default function HomeScreen() {
     return (
       <SafeAreaView style={styles.container} edges={["bottom", "left", "right"]}>
         <ScrollView contentContainerStyle={styles.content}>
-          <SkeletonCard lines={3} />
-          <SkeletonStatRow />
+          <SkeletonCard lines={4} />
           <SkeletonCard lines={2} />
           <SkeletonCard lines={3} />
         </ScrollView>
@@ -120,7 +123,7 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={meQuery.isRefetching}
             onRefresh={() => void meQuery.refetch()}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -138,7 +141,7 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {/* Greeting banner with points */}
+        {/* 1. Hero Card: greeting, points, badge progress (tappable), flat 3-stat strip */}
         <Card style={styles.heroCard}>
           <View style={styles.greetingRow}>
             <View style={styles.greetingCopy}>
@@ -151,372 +154,415 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* Next badge progress */}
           {badges.length > 0 ? (
-            <View style={styles.badgeBlock}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View all badges in profile"
+              onPress={() =>
+                router.push({ pathname: "/(app)/(tabs)/profile", params: { tab: "badges" } })
+              }
+              style={({ pressed }) => [styles.badgeBlock, pressed && styles.pressed]}
+            >
               {badgeProgress.nextBadge ? (
                 <>
                   <View style={styles.badgeHeader}>
                     <View style={styles.badgeTitleRow}>
                       <AppIcon
                         name={getBadgeIconName(badgeProgress.nextBadge.key)}
-                        size={16}
+                        size={15}
                         color={colors.accentBright}
                       />
                       <Text style={styles.badgeTitle}>
-                        Next badge: {badgeProgress.nextBadge.name}
+                        Next: {badgeProgress.nextBadge.name} ({formatKg(badgeProgress.remainingKg)}{" "}
+                        kg to go)
                       </Text>
                     </View>
-                    <Text style={styles.badgePct}>{badgeProgress.progressPercent}%</Text>
+                    <AppIcon name="chevronRight" size={16} color={colors.primaryMint} />
                   </View>
                   <View style={styles.progressTrack}>
                     <View
                       style={[styles.progressFill, { width: `${badgeProgress.progressPercent}%` }]}
                     />
                   </View>
-                  <Text style={styles.badgeHint}>
-                    {formatKg(badgeProgress.remainingKg)} kg to go ({badgeProgress.earnedCount}/
-                    {badges.length} earned)
-                  </Text>
                 </>
               ) : (
-                <Text style={styles.allUnlocked}>All {badges.length} badges unlocked!</Text>
+                <View style={styles.badgeHeader}>
+                  <Text style={styles.allUnlocked}>All {badges.length} badges unlocked!</Text>
+                  <AppIcon name="chevronRight" size={16} color={colors.primaryMint} />
+                </View>
               )}
-            </View>
+            </Pressable>
           ) : null}
+
+          <View style={styles.summaryStrip}>
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryValue}>
+                {badges.length > 0 ? `${badgeProgress.earnedCount}/${badges.length}` : "0"}
+              </Text>
+              <Text style={styles.summaryLabel}>Badges</Text>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryValue}>{formatKg(totalKg)}</Text>
+              <Text style={styles.summaryLabel}>kg donated</Text>
+            </View>
+            <View style={styles.summaryDivider} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryValue}>{familiesHelped}</Text>
+              <Text style={styles.summaryLabel}>Families (est.)</Text>
+            </View>
+          </View>
         </Card>
 
-        {/* 3 stat cards */}
-        <View style={styles.statsRow}>
-          <StatCard value={String(points)} label="Points" accent />
-          <StatCard value={totalKg.toFixed(1)} label="kg donated" />
-          <StatCard value={String(familiesHelped)} label="Families (est.)" />
-        </View>
-
-        {/* Monthly goal progress ring */}
+        {/* 2. Monthly Goal Ring */}
         <MonthlyGoalCard
           donatedKg={currentMonthKg}
           goalKg={monthlyGoalKg}
           onSaveGoal={handleSaveMonthlyGoal}
         />
 
-        {/* Large action buttons */}
-        <View style={styles.actionsBlock}>
-          <Button
-            label="Scan Bin QR Code"
-            icon="scan"
-            size="lg"
-            variant="primary"
-            onPress={() => router.push("/(app)/(tabs)/scan")}
-          />
-          <Button
-            label="Find Donation Bins"
-            icon="map"
-            size="lg"
-            variant="secondary"
-            onPress={() => router.push("/(app)/(tabs)/bins")}
-          />
-          <Button
-            label="Request Pickup (Large Donations)"
-            icon="shipping"
-            size="lg"
-            variant="outline"
+        {/* 3. Compact 2-Tile Shortcut Row */}
+        <View style={styles.shortcutRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Request pickup for large donations"
             onPress={() => router.push("/(app)/pickups")}
-          />
+            style={({ pressed }) => [styles.shortcutTile, pressed && styles.pressed]}
+          >
+            <View style={styles.shortcutIcon}>
+              <AppIcon name="shipping" size={20} color={colors.primaryText} />
+            </View>
+            <Text style={styles.shortcutTitle}>Request Pickup</Text>
+            <Text style={styles.shortcutSubtitle}>10 kg or more</Text>
+          </Pressable>
+
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open clothing donation guide"
-            style={({ pressed }) => [styles.guideLinkCard, pressed && styles.guideLinkPressed]}
             onPress={() => router.push("/(app)/clothing-guide")}
+            style={({ pressed }) => [styles.shortcutTile, pressed && styles.pressed]}
           >
-            <View style={styles.guideIconWrap}>
-              <AppIcon name="guide" size={20} color={colors.primary} />
+            <View style={styles.shortcutIcon}>
+              <AppIcon name="guide" size={20} color={colors.primaryText} />
             </View>
-            <View style={styles.guideCopy}>
-              <Text style={styles.guideTitle}>Clothing Guide</Text>
-              <Text style={styles.guideSubtitle}>Accepted items & how to prepare</Text>
-            </View>
-            <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
+            <Text style={styles.shortcutTitle}>Clothing Guide</Text>
+            <Text style={styles.shortcutSubtitle}>What to donate</Text>
           </Pressable>
         </View>
 
-        {/* Recent donations */}
-        <Card>
+        {/* 4. Flat Recent Donations List (hairline dividers, no nested boxes) */}
+        <Card padded={false}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Donations</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="See all donations in profile"
-              onPress={() => router.push("/(app)/(tabs)/profile")}
+              onPress={() =>
+                router.push({ pathname: "/(app)/(tabs)/profile", params: { tab: "history" } })
+              }
             >
               <Text style={styles.seeAll}>See all</Text>
             </Pressable>
           </View>
 
           {recentDonations.length === 0 ? (
-            <StateCard
-              bare
-              icon="inbox"
-              title="No donations yet"
-              message="Scan a Vastra bin QR code to record your first donation and start earning badges."
-              actionLabel="Scan Bin QR Code"
-              actionIcon="scan"
-              onAction={() => router.push("/(app)/(tabs)/scan")}
-            />
+            <View style={styles.emptyWrap}>
+              <StateCard
+                bare
+                icon="inbox"
+                title="No donations yet"
+                message="Tap Scan in the bottom bar to record your first donation."
+              />
+            </View>
           ) : (
-            recentDonations.map((item) => (
-              <View key={item.id} style={styles.donationRow}>
-                <View style={styles.donationTop}>
-                  <Text style={styles.donationMain}>
-                    {item.items} {item.items === 1 ? "item" : "items"} —{" "}
-                    {Number(item.weight_kg).toFixed(2)} kg
-                  </Text>
-                  <Text style={styles.donationPts}>+{item.points_earned} pts</Text>
-                </View>
-                <Text style={styles.donationMeta}>
-                  {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`}
-                </Text>
-                <Text style={styles.donationDate}>{formatDonationTimestamp(item.created_at)}</Text>
-              </View>
-            ))
+            recentDonations.map((item, idx) => {
+              const isLast = idx === recentDonations.length - 1;
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View receipt for donation of ${item.items} items`}
+                  style={({ pressed }) => [
+                    styles.donationRow,
+                    !isLast && styles.donationRowBorder,
+                    pressed && styles.donationRowPressed,
+                  ]}
+                  onPress={() => setSelectedDonation(item)}
+                >
+                  <View style={styles.donationLeft}>
+                    <Text style={styles.donationMain} numberOfLines={1}>
+                      {item.items} {item.items === 1 ? "item" : "items"} ·{" "}
+                      {formatKg(Number(item.weight_kg))} kg
+                    </Text>
+                    <Text style={styles.donationMeta} numberOfLines={1}>
+                      {binLabelMap.get(item.bin_id) ?? `Bin #${item.bin_id}`} ·{" "}
+                      {formatDonationTimestamp(item.created_at)}
+                    </Text>
+                  </View>
+                  <View style={styles.donationRight}>
+                    <Text style={styles.donationPts}>+{item.points_earned} pts</Text>
+                    <AppIcon name="chevronRight" size={18} color={colors.textMuted} />
+                  </View>
+                </Pressable>
+              );
+            })
           )}
         </Card>
       </ScrollView>
+
+      <DonationReceiptModal
+        visible={selectedDonation !== null}
+        donation={selectedDonation}
+        binLabel={
+          selectedDonation
+            ? (binLabelMap.get(selectedDonation.bin_id) ?? `Bin #${selectedDonation.bin_id}`)
+            : ""
+        }
+        onClose={() => setSelectedDonation(null)}
+      />
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 28,
-  },
-  inlineError: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  inlineErrorText: {
-    flex: 1,
-    color: colors.danger,
-    fontSize: 13,
-  },
-  inlineRetry: {
-    color: colors.danger,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  heroCard: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  greetingRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 12,
-  },
-  greetingCopy: {
-    flex: 1,
-  },
-  greeting: {
-    fontSize: 24,
-    fontWeight: "800",
-    color: colors.white,
-  },
-  tagline: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.primaryMint,
-    marginTop: 2,
-  },
-  pointsPill: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignItems: "center",
-    minWidth: 72,
-  },
-  pointsValue: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.text,
-  },
-  pointsLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  badgeBlock: {
-    marginTop: 18,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.18)",
-  },
-  badgeHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  badgeTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    flex: 1,
-    marginRight: 8,
-  },
-  badgeTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.white,
-    flexShrink: 1,
-  },
-  badgePct: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.accentBright,
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 8,
-    backgroundColor: colors.accent,
-    borderRadius: 4,
-  },
-  badgeHint: {
-    fontSize: 12,
-    color: colors.primaryMint,
-    marginTop: 6,
-  },
-  allUnlocked: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.accentBright,
-  },
-  statsRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  actionsBlock: {
-    gap: 10,
-  },
-  guideLinkCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  guideLinkPressed: {
-    opacity: 0.85,
-  },
-  guideIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  guideCopy: {
-    flex: 1,
-  },
-  guideTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  guideSubtitle: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  seeAll: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.primary,
-  },
-  emptyBox: {
-    paddingVertical: 18,
-    alignItems: "center",
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    textAlign: "center",
-    marginTop: 4,
-    lineHeight: 19,
-  },
-  donationRow: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    marginBottom: 8,
-  },
-  donationTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  donationMain: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  donationPts: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.accentText,
-  },
-  donationMeta: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 3,
-  },
-  donationDate: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      gap: 14,
+      paddingBottom: 28,
+    },
+    inlineError: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    inlineErrorText: {
+      flex: 1,
+      color: colors.danger,
+      fontSize: 13,
+    },
+    inlineRetry: {
+      color: colors.danger,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    heroCard: {
+      backgroundColor: colors.heroBg,
+      borderColor: colors.heroBorder,
+    },
+    greetingRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 12,
+    },
+    greetingCopy: {
+      flex: 1,
+    },
+    greeting: {
+      fontSize: 24,
+      fontWeight: "800",
+      color: colors.white,
+    },
+    tagline: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.primaryMint,
+      marginTop: 2,
+    },
+    pointsPill: {
+      backgroundColor: colors.accent,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      alignItems: "center",
+      minWidth: 70,
+    },
+    pointsValue: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: colors.onAccent,
+    },
+    pointsLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.onAccent,
+    },
+    badgeBlock: {
+      marginTop: 16,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(255,255,255,0.16)",
+    },
+    badgeHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: 8,
+      gap: 6,
+    },
+    badgeTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      flex: 1,
+    },
+    badgeTitle: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.white,
+      flexShrink: 1,
+    },
+    progressTrack: {
+      height: 6,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      borderRadius: 3,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: 6,
+      backgroundColor: colors.accent,
+      borderRadius: 3,
+    },
+    allUnlocked: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.accentBright,
+    },
+    summaryStrip: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginTop: 16,
+      paddingTop: 14,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(255,255,255,0.16)",
+    },
+    summaryItem: {
+      flex: 1,
+      alignItems: "center",
+    },
+    summaryValue: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: colors.white,
+    },
+    summaryLabel: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: colors.primaryMint,
+      marginTop: 2,
+    },
+    summaryDivider: {
+      width: 1,
+      height: 28,
+      backgroundColor: "rgba(255,255,255,0.2)",
+    },
+    shortcutRow: {
+      flexDirection: "row",
+      gap: 12,
+    },
+    shortcutTile: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 4,
+    },
+    shortcutIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 4,
+    },
+    shortcutTitle: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    shortcutSubtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 18,
+      paddingTop: 16,
+      paddingBottom: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    seeAll: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.primaryText,
+    },
+    emptyWrap: {
+      padding: 18,
+    },
+    donationRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      paddingHorizontal: 18,
+      paddingVertical: 14,
+    },
+    donationRowBorder: {
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    donationRowPressed: {
+      backgroundColor: colors.surfaceMuted,
+    },
+    donationLeft: {
+      flex: 1,
+      minWidth: 0,
+    },
+    donationRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+    },
+    donationMain: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    donationPts: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.accentText,
+    },
+    donationMeta: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    pressed: {
+      opacity: 0.82,
+    },
+  });
+}

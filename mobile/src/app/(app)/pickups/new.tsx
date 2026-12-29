@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,15 +14,23 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/components/vastra/Button";
 import { Card } from "@/components/vastra/Card";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { queryClient } from "@/lib/queryClient";
 import { ApiError, createPickupRequest, fetchMyPickupsRequest } from "@/services/api";
 import { getToken } from "@/services/token";
-import { DEFAULT_PICKUP_LIMITS, getKolkataToday, validatePickupInput } from "@/utils/pickup";
+import {
+  DEFAULT_PICKUP_LIMITS,
+  getKolkataDateChipOptions,
+  getKolkataToday,
+  validatePickupInput,
+} from "@/utils/pickup";
 
 export default function NewPickupScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { logout } = useAuth();
 
   const limitsQuery = useQuery({
@@ -40,6 +49,7 @@ export default function NewPickupScreen() {
   const [phone, setPhone] = useState("");
   const [estimatedKgRaw, setEstimatedKgRaw] = useState(String(minKg));
   const [preferredDate, setPreferredDate] = useState(() => getKolkataToday());
+  const dateChips = useMemo(() => getKolkataDateChipOptions(), []);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -150,6 +160,25 @@ export default function NewPickupScreen() {
             />
 
             <Text style={styles.label}>Preferred date (YYYY-MM-DD, IST)</Text>
+            <View style={styles.dateChipsRow}>
+              {dateChips.map((chip) => {
+                const selected = preferredDate.trim() === chip.dateStr;
+                return (
+                  <Pressable
+                    key={chip.dateStr}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select ${chip.label} (${chip.dateStr})`}
+                    disabled={mutation.isPending}
+                    onPress={() => setPreferredDate(chip.dateStr)}
+                    style={[styles.dateChip, selected && styles.dateChipActive]}
+                  >
+                    <Text style={[styles.dateChipText, selected && styles.dateChipTextActive]}>
+                      {chip.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             <TextInput
               style={styles.input}
               value={preferredDate}
@@ -187,65 +216,93 @@ export default function NewPickupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 28,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 4,
-    marginBottom: 16,
-    lineHeight: 19,
-  },
-  errorBox: {
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.sm,
-    padding: 12,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-  },
-  errorText: {
-    color: colors.danger,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: colors.text,
-    backgroundColor: colors.background,
-    marginBottom: 14,
-  },
-  multiline: {
-    minHeight: 74,
-    textAlignVertical: "top",
-  },
-  submitButton: {
-    marginTop: 6,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    content: {
+      padding: 16,
+      paddingBottom: 28,
+    },
+    title: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    subtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 4,
+      marginBottom: 16,
+      lineHeight: 19,
+    },
+    errorBox: {
+      backgroundColor: colors.dangerSoft,
+      borderRadius: radius.sm,
+      padding: 12,
+      marginBottom: 14,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+    },
+    errorText: {
+      color: colors.danger,
+      fontSize: 14,
+      lineHeight: 20,
+    },
+    label: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.text,
+      marginBottom: 6,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      borderRadius: radius.md,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      color: colors.text,
+      backgroundColor: colors.background,
+      marginBottom: 14,
+    },
+    multiline: {
+      minHeight: 74,
+      textAlignVertical: "top",
+    },
+    dateChipsRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      marginBottom: 10,
+    },
+    dateChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: radius.pill,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    dateChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    dateChipText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    dateChipTextActive: {
+      color: colors.white,
+    },
+    submitButton: {
+      marginTop: 6,
+    },
+  });
+}

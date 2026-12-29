@@ -9,8 +9,9 @@ import { LeaderboardPodium } from "@/components/vastra/LeaderboardPodium";
 import { SkeletonCard, SkeletonStatRow } from "@/components/vastra/Skeleton";
 import { StatCard } from "@/components/vastra/StatCard";
 import { StateCard } from "@/components/vastra/StateCard";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { fetchImpactRequest, fetchLeaderboardRequest } from "@/services/api";
 import { formatKg, getInitials } from "@/utils/badges";
 import { splitLeaderboard } from "@/utils/leaderboard";
@@ -20,6 +21,8 @@ const REST_PREVIEW_LIMIT = 5;
 export default function ImpactScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [expanded, setExpanded] = useState(false);
 
   const impactQuery = useQuery({
@@ -90,7 +93,7 @@ export default function ImpactScreen() {
           <RefreshControl
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
-            tintColor={colors.primary}
+            tintColor={colors.primaryText}
             colors={[colors.primary]}
           />
         }
@@ -122,10 +125,7 @@ export default function ImpactScreen() {
             />
           </View>
 
-          <Text style={styles.footnote}>
-            CO₂ saved is estimated at 20 kg per kg of clothing recycled; families helped is
-            estimated at floor(items ÷ 2) per donation.
-          </Text>
+          <Text style={styles.footnote}>CO₂ saved and families helped are estimates.</Text>
         </Card>
 
         <Card>
@@ -211,180 +211,182 @@ export default function ImpactScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    padding: 16,
-    gap: 14,
-    paddingBottom: 28,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.background,
-    padding: 24,
-  },
-  inlineErrorBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  inlineErrorText: {
-    flex: 1,
-    color: colors.danger,
-    fontSize: 13,
-  },
-  inlineRetryText: {
-    color: colors.danger,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    marginTop: 2,
-    marginBottom: 14,
-  },
-  statsGrid: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  footnote: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 10,
-    lineHeight: 16,
-  },
-  restHeading: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
-    marginBottom: 8,
-  },
-  leaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    marginBottom: 8,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 10,
-  },
-  leaderRowMe: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-    borderWidth: 1.5,
-  },
-  rankBadge: {
-    width: 24,
-    alignItems: "center",
-  },
-  rankText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: colors.textSecondary,
-  },
-  rankTextMe: {
-    color: colors.primary,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarMe: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  avatarText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.text,
-  },
-  avatarTextMe: {
-    color: colors.white,
-  },
-  leaderInfo: {
-    flex: 1,
-    minWidth: 0,
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 4,
-  },
-  leaderName: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: colors.text,
-    flexShrink: 1,
-  },
-  leaderNameMe: {
-    fontWeight: "700",
-  },
-  youPill: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-  youPillText: {
-    color: colors.text,
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  progressTrack: {
-    height: 6,
-    backgroundColor: colors.border,
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 6,
-    backgroundColor: colors.primary,
-    borderRadius: 3,
-  },
-  progressFillMe: {
-    backgroundColor: colors.accent,
-  },
-  leaderKg: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: colors.textSecondary,
-    minWidth: 58,
-    textAlign: "right",
-  },
-  leaderKgMe: {
-    color: colors.primary,
-  },
-  toggleButton: {
-    marginTop: 6,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: 16,
+      gap: 14,
+      paddingBottom: 28,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: colors.background,
+      padding: 24,
+    },
+    inlineErrorBar: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.dangerBorder,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    inlineErrorText: {
+      flex: 1,
+      color: colors.danger,
+      fontSize: 13,
+    },
+    inlineRetryText: {
+      color: colors.danger,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    sectionTitle: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    sectionSubtitle: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 2,
+      marginBottom: 14,
+    },
+    statsGrid: {
+      flexDirection: "row",
+      gap: 8,
+    },
+    footnote: {
+      fontSize: 11,
+      color: colors.textMuted,
+      marginTop: 10,
+      lineHeight: 16,
+    },
+    restHeading: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      textTransform: "uppercase",
+      letterSpacing: 0.6,
+      marginBottom: 8,
+    },
+    leaderRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      paddingHorizontal: 10,
+      borderRadius: radius.md,
+      marginBottom: 8,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      gap: 10,
+    },
+    leaderRowMe: {
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primaryText,
+      borderWidth: 1.5,
+    },
+    rankBadge: {
+      width: 24,
+      alignItems: "center",
+    },
+    rankText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: colors.textSecondary,
+    },
+    rankTextMe: {
+      color: colors.primaryText,
+    },
+    avatar: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceMuted,
+      borderWidth: 1,
+      borderColor: colors.borderStrong,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarMe: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    avatarText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: colors.text,
+    },
+    avatarTextMe: {
+      color: colors.white,
+    },
+    leaderInfo: {
+      flex: 1,
+      minWidth: 0,
+    },
+    nameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 4,
+    },
+    leaderName: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: colors.text,
+      flexShrink: 1,
+    },
+    leaderNameMe: {
+      fontWeight: "700",
+    },
+    youPill: {
+      backgroundColor: colors.accent,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: radius.pill,
+    },
+    youPillText: {
+      color: colors.onAccent,
+      fontSize: 10,
+      fontWeight: "800",
+    },
+    progressTrack: {
+      height: 6,
+      backgroundColor: colors.border,
+      borderRadius: 3,
+      overflow: "hidden",
+    },
+    progressFill: {
+      height: 6,
+      backgroundColor: colors.primaryText,
+      borderRadius: 3,
+    },
+    progressFillMe: {
+      backgroundColor: colors.accent,
+    },
+    leaderKg: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: colors.textSecondary,
+      minWidth: 58,
+      textAlign: "right",
+    },
+    leaderKgMe: {
+      color: colors.primaryText,
+    },
+    toggleButton: {
+      marginTop: 6,
+    },
+  });
+}

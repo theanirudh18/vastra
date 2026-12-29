@@ -1,14 +1,20 @@
 import { Stack } from "expo-router";
-import { colors } from "@/constants/vastraTheme";
-
-const headerOptions = {
-  headerStyle: { backgroundColor: colors.surface },
-  headerTintColor: colors.primary,
-  headerTitleStyle: { fontWeight: "700" as const, color: colors.text },
-  headerShadowVisible: false,
-};
+import { useTheme } from "@/context/ThemeContext";
 
 export default function AppLayout() {
+  const { colors } = useTheme();
+
+  const headerOptions = {
+    headerStyle: {
+      backgroundColor: colors.headerBg,
+      borderBottomWidth: 2,
+      borderBottomColor: colors.accent,
+    },
+    headerTintColor: colors.white,
+    headerTitleStyle: { fontWeight: "800" as const, fontSize: 19, color: colors.white },
+    headerShadowVisible: true,
+  };
+
   return (
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -37,6 +43,14 @@ export default function AppLayout() {
         }}
       />
       <Stack.Screen
+        name="change-password"
+        options={{
+          ...headerOptions,
+          title: "Change Password",
+          headerBackTitle: "Profile",
+        }}
+      />
+      <Stack.Screen
         name="pickups/index"
         options={{
           ...headerOptions,
@@ -56,6 +70,13 @@ export default function AppLayout() {
         options={{
           ...headerOptions,
           title: "Clothing Guide",
+        }}
+      />
+      <Stack.Screen
+        name="notifications"
+        options={{
+          ...headerOptions,
+          title: "Notifications",
         }}
       />
     </Stack>

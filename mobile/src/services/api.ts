@@ -3,15 +3,19 @@ import {
   authResponseSchema,
   binSchema,
   binsListSchema,
+  changePasswordResponseSchema,
   impactSchema,
   leaderboardListSchema,
+  passwordResetMessageResponseSchema,
   pickupMutationResponseSchema,
   pickupsListResponseSchema,
   profileResponseSchema,
   scanResponseSchema,
   updateProfileResponseSchema,
+  type ChangePasswordResponse,
   type ImpactSummary,
   type LeaderboardEntry,
+  type PasswordResetMessageResponse,
   type PickupMutationResponse,
   type PickupsListResponse,
   type ScanResponse,
@@ -168,6 +172,26 @@ export function loginRequest(payload: { email: string; password: string }): Prom
   });
 }
 
+export function forgotPasswordRequest(payload: {
+  email: string;
+}): Promise<PasswordResetMessageResponse> {
+  return apiRequest("/auth/forgot-password", passwordResetMessageResponseSchema, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function resetPasswordRequest(payload: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<PasswordResetMessageResponse> {
+  return apiRequest("/auth/reset-password", passwordResetMessageResponseSchema, {
+    method: "POST",
+    body: payload,
+  });
+}
+
 export function fetchMeRequest(token: string): Promise<ProfileResponse> {
   return apiRequest("/user/me", profileResponseSchema, {
     method: "GET",
@@ -200,6 +224,17 @@ export function updateProfileRequest(
   payload: { name: string; email: string }
 ): Promise<UpdateProfileResponse> {
   return apiRequest("/user/me", updateProfileResponseSchema, {
+    method: "PUT",
+    token,
+    body: payload,
+  });
+}
+
+export function changePasswordRequest(
+  token: string,
+  payload: { currentPassword: string; newPassword: string }
+): Promise<ChangePasswordResponse> {
+  return apiRequest("/user/me/password", changePasswordResponseSchema, {
     method: "PUT",
     token,
     body: payload,

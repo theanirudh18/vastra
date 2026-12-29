@@ -38,6 +38,30 @@ export function getPickupLimits() {
   };
 }
 
+export function getPasswordResetLimits() {
+  const codeTtlMinutes = parseNumberEnv("RESET_CODE_TTL_MINUTES", 10, { min: 1 });
+  const maxAttempts = parseNumberEnv("RESET_MAX_ATTEMPTS", 5, { min: 1, integer: true });
+  const maxRequestsPerWindow = parseNumberEnv("RESET_MAX_REQUESTS_PER_WINDOW", 3, {
+    min: 1,
+    integer: true,
+  });
+  const windowMinutes = parseNumberEnv("RESET_WINDOW_MINUTES", 15, { min: 1 });
+  const cooldownSeconds = parseNumberEnv("RESET_COOLDOWN_SECONDS", 60, { min: 0 });
+  const ipMaxPerWindow = parseNumberEnv("RESET_IP_MAX_PER_WINDOW", 10, {
+    min: 1,
+    integer: true,
+  });
+
+  return {
+    codeTtlMinutes,
+    maxAttempts,
+    maxRequestsPerWindow,
+    windowMinutes,
+    cooldownSeconds,
+    ipMaxPerWindow,
+  };
+}
+
 export const WEIGHT_BADGES = [
   { key: "beginner", name: "Beginner", description: "Donated at least 1 kg of clothes", icon: "🟢", min_kg: 1 },
   { key: "helper", name: "Helper", description: "Donated at least 5 kg of clothes", icon: "🔵", min_kg: 5 },

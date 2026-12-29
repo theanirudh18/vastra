@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,7 +10,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { AppIcon, type AppIconName } from "@/components/vastra/AppIcon";
-import { colors, radius } from "@/constants/vastraTheme";
+import { radius, type ThemeColors } from "@/constants/vastraTheme";
+import { useTheme } from "@/context/ThemeContext";
 
 export type ButtonVariant = "primary" | "accent" | "secondary" | "outline" | "danger";
 
@@ -38,16 +40,38 @@ export function Button({
   size = "md",
   accessibilityLabel,
 }: ButtonProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const isDisabled = disabled || loading;
 
   const contentColor =
     variant === "primary"
       ? colors.white
       : variant === "accent"
-        ? colors.text
+        ? colors.onAccent
         : variant === "danger"
           ? colors.danger
-          : colors.primary;
+          : colors.primaryText;
+
+  const variantStyle =
+    variant === "primary"
+      ? styles.vPrimary
+      : variant === "accent"
+        ? styles.vAccent
+        : variant === "secondary"
+          ? styles.vSecondary
+          : variant === "outline"
+            ? styles.vOutline
+            : styles.vDanger;
+
+  const variantTextStyle =
+    variant === "primary"
+      ? styles.tPrimary
+      : variant === "accent"
+        ? styles.tAccent
+        : variant === "danger"
+          ? styles.tDanger
+          : styles.tPrimaryText;
 
   return (
     <Pressable
@@ -59,7 +83,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         size === "lg" ? styles.lg : styles.md,
-        variantStyles[variant],
+        variantStyle,
         pressed && !isDisabled && styles.pressed,
         isDisabled && styles.disabled,
         style,
@@ -72,88 +96,81 @@ export function Button({
           {icon ? (
             <AppIcon name={icon} size={size === "lg" ? 20 : 18} color={contentColor} />
           ) : null}
-          <Text style={[styles.textBase, variantTextStyles[variant], textStyle]}>{label}</Text>
+          <Text style={[styles.textBase, variantTextStyle, textStyle]}>{label}</Text>
         </View>
       )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  base: {
-    width: "100%",
-    borderRadius: radius.md,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "transparent",
-  },
-  md: {
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    minHeight: 48,
-  },
-  lg: {
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    minHeight: 54,
-  },
-  contentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  pressed: {
-    opacity: 0.88,
-  },
-  disabled: {
-    opacity: 0.55,
-  },
-  textBase: {
-    fontSize: 15,
-    fontWeight: "700",
-    textAlign: "center",
-  },
-});
-
-const variantStyles = StyleSheet.create({
-  primary: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  accent: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  secondary: {
-    backgroundColor: colors.primarySoft,
-    borderColor: "#C6DEC9",
-  },
-  outline: {
-    backgroundColor: colors.surface,
-    borderColor: colors.primary,
-  },
-  danger: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.dangerBorder,
-  },
-});
-
-const variantTextStyles = StyleSheet.create({
-  primary: {
-    color: colors.white,
-  },
-  accent: {
-    color: colors.text,
-  },
-  secondary: {
-    color: colors.primary,
-  },
-  outline: {
-    color: colors.primary,
-  },
-  danger: {
-    color: colors.danger,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    base: {
+      width: "100%",
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
+    md: {
+      paddingVertical: 13,
+      paddingHorizontal: 16,
+      minHeight: 48,
+    },
+    lg: {
+      paddingVertical: 16,
+      paddingHorizontal: 18,
+      minHeight: 54,
+    },
+    contentRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+    },
+    pressed: {
+      opacity: 0.88,
+    },
+    disabled: {
+      opacity: 0.55,
+    },
+    textBase: {
+      fontSize: 15,
+      fontWeight: "700",
+      textAlign: "center",
+    },
+    vPrimary: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    vAccent: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    vSecondary: {
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primarySoftBorder,
+    },
+    vOutline: {
+      backgroundColor: colors.surface,
+      borderColor: colors.primaryText,
+    },
+    vDanger: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.dangerBorder,
+    },
+    tPrimary: {
+      color: colors.white,
+    },
+    tAccent: {
+      color: colors.onAccent,
+    },
+    tPrimaryText: {
+      color: colors.primaryText,
+    },
+    tDanger: {
+      color: colors.danger,
+    },
+  });
+}
