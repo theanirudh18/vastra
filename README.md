@@ -4,9 +4,18 @@ Vastra is a web and mobile application that makes clothing donation verifiable a
 
 ## Components
 
-- **Backend (`clothcycle-backend/`):** Node.js (22 LTS+), Express, MySQL (`mysql2`), JWT auth with `token_version` revocation, `bcryptjs`, `helmet`, `cors`, `nodemailer`
-- **Mobile (`mobile/`):** Expo SDK 58 + React Native + TypeScript (strict), Expo Router, TanStack Query, Zod, `expo-secure-store`, `expo-camera`, `react-native-maps`, `react-native-svg`
+- **Backend (`clothcycle-backend/`):** Node.js (22 LTS+), Express, MySQL / TiDB (`mysql2`), JWT auth with `token_version` revocation, `bcryptjs`, `helmet`, `cors`, Brevo HTTPS email API (production) + `nodemailer` SMTP (local dev)
+- **Mobile (`mobile/`):** Expo SDK 58 + React Native + TypeScript (strict), Expo Router, TanStack Query, Zod, `expo-secure-store`, `expo-camera`, `react-native-maps`, `react-native-svg`, EAS Build
 - **Web (`clothcycle- fronted/`):** HTML, CSS, vanilla JavaScript, Leaflet (pinned with SRI), `html5-qrcode` (pinned with SRI)
+
+## Live Deployment
+
+- **Backend API (Render Free Web Service):** `https://vastra-m98e.onrender.com`
+  - API base URL (used by the mobile APK): `https://vastra-m98e.onrender.com/api`
+  - Health check: `https://vastra-m98e.onrender.com/health` (`{"status":"ok"}`)
+- **Database:** TiDB Cloud Starter (MySQL-compatible, TLS required, database `vastra_prod`)
+- **Password reset email:** Brevo HTTPS REST API (Render Free blocks outbound SMTP ports 25/465/587)
+- **Web app:** Not deployed yet (Android APK + API only for now)
 
 ## Folder Structure
 
@@ -19,7 +28,7 @@ ClothCycle-main/
 │   ├── qr/                  # Bin QR code PNG images served at /qr
 │   ├── routes/              # auth, bins, scan, leaderboard, user, pickups, rewards
 │   ├── scripts/             # migrate.js, manage-pickups.js
-│   ├── services/            # Nodemailer SMTP password reset mailer
+│   ├── services/            # Brevo HTTPS API + Nodemailer SMTP password reset mailer
 │   ├── utils/               # Asia/Kolkata date helpers
 │   ├── schema.sql
 │   └── server.js
@@ -55,7 +64,7 @@ ClothCycle-main/
    Key variables:
    - **Server & Security:** `PORT` (default `5001`), `JWT_SECRET` (required; **at least 32 random characters** when `NODE_ENV=production`), `CORS_ORIGINS` (comma-separated allowed web origins), `TRUST_PROXY` (`false`, `true`, hop count like `1`, or Express subnet string)
    - **Database:** `DB_HOST`, `DB_PORT` (`3306`), `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL` (`true`/`false`), `DB_SSL_REJECT_UNAUTHORIZED` (`true`/`false`)
-   - **SMTP (Password Reset):** `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
+   - **Email (Password Reset):** `BREVO_API_KEY` + verified `MAIL_FROM` (recommended for production where SMTP ports are blocked); or `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` for local dev
    - **Limits:** `SCAN_*`, `PICKUP_*`, `RESET_*`, `AUTH_RATE_WINDOW_MINUTES`, `LOGIN_IP_MAX_PER_WINDOW`, `SIGNUP_IP_MAX_PER_WINDOW`, `RESET_SUBMIT_IP_MAX_PER_WINDOW`, `PASSWORD_CHANGE_IP_MAX_PER_WINDOW`
 
 3. Initialize or migrate the database:
@@ -107,6 +116,24 @@ ClothCycle-main/
    npx expo start
    ```
 
+## Installing the Android APK (Preview Build)
+
+The preview APK is built with EAS Build (`mobile/eas.json`) pointing at `https://vastra-m98e.onrender.com/api`, using `arm64-v8a` only with R8 minification and resource shrinking (**~32 MB**, down from ~128 MB universal).
+
+1. Open the EAS build download link (or scan its QR code) on your Android phone (64-bit `arm64-v8a`, most phones made after 2017).
+2. Download the `.apk` file and tap it to install.
+3. If Android asks, allow **Install unknown apps** for your browser or Files app, then confirm **Install**.
+4. Open **Vastra** — the first request after Render has been idle may take ~1 minute while the free server wakes up.
+
+To rebuild the preview APK later:
+
+```bash
+cd mobile
+npx --yes eas-cli build --platform android --profile preview
+```
+
+`mobile/scripts/check-eas-env.mjs` automatically validates during EAS `preview`/`production` builds that `EXPO_PUBLIC_API_BASE_URL` is a valid, non-placeholder `https://` URL.
+
 ## Web App Setup (`clothcycle- fronted/`)
 
 Serve `clothcycle- fronted/` over HTTP (for example, Live Server on port `5500`) and ensure its origin is listed in `CORS_ORIGINS`.
@@ -115,7 +142,11 @@ For production deployments where the API is on a different domain, set `<meta na
 
 ## Known Limitations
 
-- **Web JWT storage:** The web app currently stores the JWT in `localStorage`, which is accessible to scripts on the same origin. Moving to `HttpOnly; Secure; SameSite` cookies is recommended before public production launch.
+- **Render Free cold starts:** The backend spins down after **15 minutes** of inactivity; the next request takes roughly **1 minute** to wake up.
+- **No in-app map in standalone APK:** To avoid requiring a Google Cloud billing card for a Google Maps Android API key, the preview APK disables `<MapView>` (`EXPO_PUBLIC_ENABLE_MAP=false`) and shows the clean **Bins list view** with nearest bin, distance sorting, filters, and Google Maps Directions. Expo Go still displays the interactive map.
+- **`arm64-v8a` preview APK only:** The ~32 MB preview APK targets 64-bit `arm64-v8a` Android phones (not older 32-bit `armeabi-v7a` devices or `x86_64` emulators). For Google Play distribution, build an AAB with all required ABIs.
+- **Brevo free tier branding & limits:** Free tier allows 300 emails/day and includes a `"Sent with Brevo"` footer in reset emails.
+- **Web app not deployed yet & JWT storage:** The web app currently stores the JWT in `localStorage`, which is accessible to scripts on the same origin. Moving to `HttpOnly; Secure; SameSite` cookies is recommended before public web launch.
 - **In-memory IP rate limiting:** Rate limits reset on server restart and are per process. Use a shared store (e.g., Redis) if running multiple backend instances.
 - **Demo rewards:** All badge rewards use fictional brands and are explicitly labeled `"Demo, not redeemable."`
 - **Google sign-in placeholder:** The mobile login screen includes a dummy `"Continue with Google"` button that only displays a notice; OAuth is not wired up yet.
